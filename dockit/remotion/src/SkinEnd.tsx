@@ -22,6 +22,11 @@ const ragged = (seed: string, n = 24, d = 7) => {
 };
 
 // ---------------------------------------------------------------- "tell us in the comments" slip at the top
+// a long question wraps onto balanced lines inside the frame and steps down in size (58px short → 42px very long)
+const qSize = (text: string) => {
+  const n = [...text].length;
+  return n <= 42 ? 58 : n <= 70 ? 52 : n <= 100 ? 46 : 42;
+};
 export const DocComment: React.FC<{skin: DocSkin; text: string; len: number}> = ({skin, text, len}) => {
   const t = useTypo();
   const frame = useCurrentFrame();
@@ -34,7 +39,14 @@ export const DocComment: React.FC<{skin: DocSkin; text: string; len: number}> = 
       <div style={{fontFamily: L.body, fontSize: 34, color: L.red, fontWeight: skin === 'expedition' ? 700 : 400}}>
         {skin === 'manuscript' ? `॥ ${t.comment} ॥` : t.comment}
       </div>
-      <div style={{fontFamily: L.body, fontSize: 58, lineHeight: 1.3, color: L.ink, fontWeight: skin === 'expedition' ? 700 : 400, whiteSpace: 'nowrap'}}>{text}</div>
+      <div
+        style={{
+          fontFamily: L.body, fontSize: qSize(text), lineHeight: 1.3, color: L.ink, fontWeight: skin === 'expedition' ? 700 : 400,
+          maxWidth: skin === 'noir' ? 1420 : 1560, margin: '0 auto', whiteSpace: 'normal', overflowWrap: 'break-word', textWrap: 'balance',
+        } as React.CSSProperties}
+      >
+        {text}
+      </div>
       {skin === 'noir' && <div style={{height: 3, width: 160 * s, background: L.red, margin: '10px auto 0'}} />}
     </div>
   );
