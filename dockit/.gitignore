@@ -1,0 +1,17 @@
+remotion/node_modules/
+remotion/public/proj/
+__pycache__/
+
+# music library (large audio; library.json and CREDITS.txt stay tracked)
+assets/music/**/*.mp3
+assets/music/**/*.wav
+assets/music/**/*.m4a
+assets/music/**/*.ogg
+assets/music/**/*.flac
+brands/music/*.mp3
+brands/music/*.wav
+brands/music/*.m4a
+
+# Jigyasa intro videos (large; rendered with `dockit.py intro`)
+brands/*.mp4
+brands/themes/*.mp4

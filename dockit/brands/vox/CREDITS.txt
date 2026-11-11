@@ -1,0 +1,10 @@
+Public-domain / CC0 images from Wikimedia Commons, used in the Vox-style channel intro.
+
+earth.png: The Earth seen from Apollo 17 with transparent background.png — Public domain — https://commons.wikimedia.org/wiki/File:The_Earth_seen_from_Apollo_17_with_transparent_background.png
+moon.jpg: Aldrin Apollo 11.jpg — Public domain — https://commons.wikimedia.org/wiki/File:Aldrin_Apollo_11.jpg
+pyramid.jpg: The Sphinx and great pyramid. Geezeh, RP-F-F25403-K.jpg (Francis Frith) — CC0 — https://commons.wikimedia.org/wiki/File:The_Sphinx_and_great_pyramid._Geezeh,_RP-F-F25403-K.jpg
+wave.jpg: The Great Wave off Kanagawa.jpg — Public domain — https://commons.wikimedia.org/wiki/File:The_Great_Wave_off_Kanagawa.jpg
+taj.jpg: Taj Mahal, Agra, India, ca. 1900.jpg — Public domain — https://commons.wikimedia.org/wiki/File:Taj_Mahal,_Agra,_India,_ca._1900.jpg
+skeleton.jpg: Vesalius Fabrica p164.jpg — Public domain — https://commons.wikimedia.org/wiki/File:Vesalius_Fabrica_p164.jpg
+map.jpg: Mercator 1569 world map composite.jpg — Public domain — https://commons.wikimedia.org/wiki/File:Mercator_1569_world_map_composite.jpg
+titanic.jpg: Titanic in Southampton.jpg — Public domain — https://commons.wikimedia.org/wiki/File:Titanic_in_Southampton.jpg

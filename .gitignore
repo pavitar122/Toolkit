@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node / Remotion
+node_modules/
+dockit/remotion/public/proj/
+dockit/remotion/out/
+
+# Secrets
+gemini_key*
+*.key
+.env
+.env.*
+
+# Large media (music libraries, renders) — keep out of git
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.zip
+*.7z
+
+# Scratch / OS junk
+_tmp/
+_old_skills/
+*.log
+*.tmp
+*.bak
+Thumbs.db
+desktop.ini
+.DS_Store

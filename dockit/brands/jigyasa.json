@@ -1,0 +1,20 @@
+{
+  "lang": "hi",
+  "name": "जिज्ञासा",
+  "latin": "JIGYASA",
+  "tagline": "दुनिया के चौंकाने वाले सच",
+  "chapter_transition": "burn",
+  "subscribe_at": [
+    0.2,
+    0.62
+  ],
+  "outro_text": "मिलते हैं अगले वीडियो में",
+  "voice": {
+    "speaker": "Charon",
+    "model": "gemini-2.5-flash-preview-tts",
+    "style": "इसे एक जोशीले, रहस्यमय YouTube कहानीकार की तरह पढ़ें: रोमांचक, साफ़, और चौंकाने वाली बातों पर ज़ोर देते हुए"
+  },
+  "reveal": 3.1,
+  "sting": 5.6,
+  "voice_speed": 0.93
+}
