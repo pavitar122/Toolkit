@@ -158,7 +158,8 @@ __PATTERN_CSS__
 .pill .name { font-family: "Poppins", sans-serif; font-size: 36px; font-weight: 800; letter-spacing: 5px; text-transform: uppercase; }
 .body { position: absolute; left: 0; right: 0; top: 260px; bottom: 300px; display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 34px; padding: 0 60px; text-align: center; }
-.grad { background: linear-gradient(90deg, var(--accent), var(--grad-mid) 55%, var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.grad { background: linear-gradient(90deg, var(--accent), var(--grad-mid) 55%, var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  padding: .32em .14em; margin: -.32em -.14em; }  /* keep Hindi reph/matras inside the painted gradient */
 .solid { color: var(--text); }
 .kick { font-family: "Poppins", sans-serif; font-weight: 800; font-size: 40px; letter-spacing: 8px; color: var(--ink); background: var(--accent);
   padding: 8px 30px 10px; border-radius: 14px; box-shadow: 0 12px 40px var(--shadow); white-space: nowrap; }

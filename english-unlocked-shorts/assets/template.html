@@ -60,7 +60,10 @@ __PATTERN_CSS__
 .label.warn { color: var(--bad); }
 .chip { display: inline-flex; align-items: center; gap: 14px; padding: 12px 34px; border-radius: 999px; font-weight: 800; font-size: 44px;
   background: var(--accent); color: var(--ink); box-shadow: 0 10px 40px var(--shadow); }
-.grad { background: linear-gradient(90deg, var(--accent), var(--grad-mid) 55%, var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.grad { background: linear-gradient(90deg, var(--accent), var(--grad-mid) 55%, var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  /* background-clip:text only paints inside the box: Devanagari reph/matras (र्, ि, ु, ू) rise above and dip below
+     the line box and got cut off. Pad the box so the gradient covers them, then cancel the padding in layout. */
+  padding: .32em .14em; margin: -.32em -.14em; }
 .hook-sub, .note, .next, .ex-hi, .ex-en, .meaning-en, .lit-txt, .use-note { text-wrap: balance; }
 
 /* hook */
