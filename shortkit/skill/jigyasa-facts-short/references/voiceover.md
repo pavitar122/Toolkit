@@ -1,10 +1,10 @@
-# Story scripts (Hindi + English) and voiceovers
+# Story script (Hindi default) and voiceover
 
-Two scripts every time, **the same story structure and the same sentences in the same order**: write the Hindi one
-first, then the English one sentence-for-sentence (a natural English retelling, not a stiff translation). Same
-sentence order = the same footage fits both voices. One-language mode ("only Hindi" / "only English"): that script only.
+Write **one Hindi script** `short\script_hindi.txt` and make only the Hindi voiceover. No `script_english.txt`
+unless the user explicitly asked for an English Short too; then both scripts keep the same story structure and the
+same sentences in the same order.
 
-## Story structure (one flowing paragraph, spoken Hindi; English follows it line by line)
+## Story structure (one flowing paragraph, spoken Hindi)
 1. **Hook (first 3 s, ≤ 12 words)**: the most shocking fact as a statement or question, tied to the hook shot.
    Never start with "नमस्ते", the channel name or "आज हम बात करेंगे". Examples below.
 2. **Setting** (1-2 sentences): place, year, who lived there. Concrete and visual.
@@ -34,25 +34,23 @@ The pace depends mostly on the `--style` direction, not the word count: with the
 ~2.3-2.6 words/s (170 words = 73.8 s; 183 words with "..." pauses = 69.7 s, Nov 2026). A style asking for "a dramatic pause before every reveal, clear pauses between
 sentences" slows Bodi to ~1.8 words/s (a ~190-word script came out 95-101 s, far over the limit). Never add pause
 directions to the style. If a take still runs long, cut lines; don't remake the same text hoping for a faster read.
-English: the same sentences, aim **145-175 words** (`(Get-Content -Raw short\script_english.txt) -split '\s+'`
-count), also **58.7-88.7 s**. English usually reads a few seconds shorter than the matching Hindi; if it falls under
-58.7 s, add a short concrete line to BOTH scripts (same place in each). Note the real words/s of the first English
-take in this file. A change to one script's sentences → the same change in the other.
+
+(If the user asks for English too: aim **145-175 words** in `script_english.txt`, also 58.7-88.7 s, with sentences in identical order.)
 
 ## Language
 Natural spoken Hindi (Devanagari) a 12-year-old follows; common English words (ship, signal, radar, compass) may
 stay. No emojis, stage directions or timestamps. Names, places and years must be right: the script is also the
 caption text. Legends always marked as legends; real deaths/disappearances told with respect, no gore.
-English: simple words a 12-year-old knows, same tone and same rules (exact numbers and years, legends marked as
-legends: "Legend says..."). Hook and CTA in English: "Subscribe to Jigyasa for more mysteries like this."
 
 ## Files and voiceovers
-Save as `<project>\short\script_hindi.txt` and `<project>\short\script_english.txt` (UTF-8, text only). Then both in
-ONE background command:
+Save as `<project>\short\script_hindi.txt` (UTF-8, text only). Then run:
 ```
-$env:PYTHONUTF8='1'; $env:PYTHONIOENCODING='utf-8'; TK tts "<project>\short" --script script_hindi.txt --style "gripping, mysterious Hindi storyteller for a YouTube Short, brisk energetic pace, suspenseful, only brief pauses before reveals, no long silences"; TK tts "<project>\short" --script script_english.txt --style "gripping, mysterious storyteller for a YouTube Short, brisk energetic pace, suspenseful, only brief pauses before reveals, no long silences"
+$env:PYTHONUTF8='1'; $env:PYTHONIOENCODING='utf-8'; TK tts "<project>\short" --script script_hindi.txt --style "gripping, mysterious Hindi storyteller for a YouTube Short, brisk energetic pace, suspenseful, only brief pauses before reveals, no long silences"
 ```
-They write `short\voiceover_hindi.wav` and `short\voiceover_english.wav`.
+It writes `short\voiceover_hindi.wav`.
+
+(If two languages requested: also run `TK tts` with `--script script_english.txt` to make `voiceover_english.wav`.)
+
 **Always set `PYTHONUTF8=1` (and `PYTHONIOENCODING=utf-8`) in the same command for every TK call** (tts, analyze,
 caps, build): the project folder name is usually Hindi, and without UTF-8 mode ffprobe's output is decoded as
 cp1252 and tts/analyze crash with `UnicodeDecodeError: 'charmap' codec...` / `JSON object must be str ... not
@@ -68,4 +66,4 @@ https://aistudio.google.com/apikey and tell them to paste it into that file (nev
 - Bermuda Triangle: "समंदर का एक हिस्सा, जहाँ पचास से ज़्यादा जहाज़ बिना निशान गायब हुए।"
 - Roopkund: "हिमालय की एक झील, जिसके किनारे पड़े हैं सैकड़ों इंसानी कंकाल।"
 - Dancing plague: "1518 में लोग नाचते-नाचते मरने लगे... और कोई रोक नहीं पाया।"
-- English (Kuldhara): "In a single night, an entire village vanished... and no one ever came back."
+- English (only for a requested English Short; Kuldhara): "In a single night, an entire village vanished... and no one ever came back."

@@ -72,7 +72,7 @@ shortkit\
                                      library.json): MUSIC = <number | "mystery/Lost Frontier.mp3"> (see `shortkit.py music`)
   assets\fonts\                      Devanagari + Latin display fonts used by the looks
 ```
-Needs: Python 3 with `numpy pillow faster-whisper scenedetect`, and `ffmpeg`/`ffprobe` on PATH (gyan.dev *full*
+Needs: Python 3 with `numpy pillow faster-whisper scenedetect torch torchaudio` (torch/torchaudio: MMS word timing), and `ffmpeg`/`ffprobe` on PATH (gyan.dev *full*
 build: libass for English, libharfbuzz for Hindi). Windows fonts Impact, Arial Black, Nirmala UI.
 `python shortkit.py doctor` checks all of it.
 
@@ -116,8 +116,10 @@ python shortkit.py install                       # (re)install the skills for Cl
    Every clip is decoded once (scenes, borders, contact sheet, watermark together), all clips in parallel.
    - Only a script and no voiceover audio: the voiceover is made first with Gemini TTS (see above).
    - **Captions from the script**: when the voiceover has a script (made by tts, or `script_hindi.txt` next to
-     `voiceover_hindi.wav`), the captions use the script's words with Whisper's timings, so no spelling fixes are
-     needed (`--no-script` uses what Whisper heard).
+     `voiceover_hindi.wav`), the captions use the script's words, each force-aligned to the voice by the local MMS
+     aligner (never skips a sentence, ~1 s per second of audio, one-time ~1.2 GB model download). Sentences the voice
+     may not say as written are printed as `check ...` lines. `--no-mms` uses Whisper's timings instead, `--no-script`
+     uses what Whisper heard. Without a script (or without torch) Whisper does the timing as before.
    - The language comes from the file name (`voiceover_hindi.wav`), else it is detected from the first 30 s (Hindi is
      often heard as Urdu; that is mapped to Hindi). Non-English narration uses the multilingual Whisper model
      (`small`; `--whisper medium` for better Hindi) and the draft gets `STYLE_PRESET = "hindi_royal"`. The language is

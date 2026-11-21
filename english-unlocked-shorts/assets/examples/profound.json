@@ -1,0 +1,68 @@
+{
+  "word": "profound",
+  "channel": "English Unlocked",
+  "voice": "Bodi",
+  "segments": [
+    {
+      "id": "hook",
+      "type": "hook",
+      "text": "PROFOUND — कुछ बातें इंसान को अंदर तक बदल देती हैं!",
+      "tts_text": "Profound — कुछ बातें इंसान को अंदर तक बदल देती हैं!",
+      "display": { "title": "PROFOUND", "subtitle": "कुछ बातें इंसान को <b>अंदर तक</b> बदल देती हैं!" }
+    },
+    {
+      "id": "intro",
+      "type": "intro",
+      "text": "आज सीखेंगे एक powerful word जो आपकी सोच को गहरा बनाएगा। Word है — profound. इसे बोलते हैं: प्र-फाउन्ड।",
+      "display": { "word": "profound", "pron": "प्र-फाउन्ड" }
+    },
+    {
+      "id": "meaning",
+      "type": "meaning",
+      "text": "Profound एक adjective (विशेषण) है। इसका मतलब है — बहुत गहरा, जो आपकी सोच या ज़िंदगी पर गहरा असर डाले।",
+      "display": { "pos": "Adjective (विशेषण)", "meaning_hi": "बहुत गहरा", "meaning_en": "very deep; having a strong effect on your thinking or life" }
+    },
+    {
+      "id": "ex1",
+      "type": "example",
+      "text": "Example one: \"A failure can lead to a profound transformation.\" — मतलब, एक असफलता भी आपकी ज़िंदगी में गहरा बदलाव ला सकती है। जब कोई सीख आपको अंदर से बदल दे — that's profound!",
+      "display": { "label": "Example 1", "en": "A failure can lead to a profound transformation.", "hi": "एक असफलता भी आपकी ज़िंदगी में गहरा बदलाव ला सकती है।" }
+    },
+    {
+      "id": "ex2",
+      "type": "example",
+      "text": "Example two: \"He shared a profound truth about life.\" — मतलब, उसने ज़िंदगी का एक ऐसा गहरा सच बताया, जिसने सोच ही बदल दी।",
+      "display": { "label": "Example 2", "en": "He shared a profound truth about life.", "hi": "उसने ज़िंदगी का एक ऐसा गहरा सच बताया, जिसने सोच ही बदल दी।" }
+    },
+    {
+      "id": "ex3",
+      "type": "example",
+      "text": "Example three: \"There was a profound silence before the victory.\" — यानी जीत से पहले का वो गहरा सन्नाटा, जहाँ सिर्फ मेहनत बोलती है।",
+      "display": { "label": "Example 3", "en": "There was a profound silence before the victory.", "hi": "जीत से पहले का वो गहरा सन्नाटा, जहाँ सिर्फ मेहनत बोलती है।" }
+    },
+    {
+      "id": "mistake",
+      "type": "mistake",
+      "text": "एक common mistake — लोग सिरदर्द के लिए कहते हैं: \"I have a profound headache\" — ये गलत है! दर्द के लिए \"severe\" कहो। Profound हमेशा विचारों, भावनाओं या बदलाव के लिए आता है।",
+      "display": {
+        "wrong": "I have a profound headache",
+        "wrong_word": "profound",
+        "right": "I have a severe headache",
+        "right_word": "severe",
+        "note": "Profound = <b>विचार, भावना, बदलाव</b> के लिए"
+      }
+    },
+    {
+      "id": "synonyms",
+      "type": "synonyms",
+      "text": "Synonyms: \"deep\", \"far-reaching\". और अपनी बात में वज़न लाना हो, तो कहो \"soul-stirring\" — मतलब जो रूह को छू जाए!",
+      "display": { "items": ["deep", "far-reaching", "soul-stirring"], "highlight": "soul-stirring" }
+    },
+    {
+      "id": "outro",
+      "type": "outro",
+      "text": "अगला word और भी powerful है — English Unlocked को subscribe करो!",
+      "display": { "next": "अगला word और भी <b>powerful</b> है!" }
+    }
+  ]
+}

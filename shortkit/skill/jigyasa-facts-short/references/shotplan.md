@@ -1,8 +1,7 @@
 # Shot plan from the voiceover (before any Flow generation)
 
-Input: `<project>\short\short_hi\_work\transcript.txt` (Hindi sentence starts + word timings; one-language mode:
-`<project>\short\_work\transcript.txt`). Output: `<project>\shot_plan.md`. The plan is built on the Hindi voice;
-English gets its own times over the same footage rows (section "English" below).
+Input: `<project>\short\_work\transcript.txt` (Hindi sentence starts + word timings; if two languages requested:
+`<project>\short\short_hi\_work\transcript.txt`). Output: `<project>\shot_plan.md`. The plan is built on the Hindi voice.
 
 ## Budget
 - Screen time to fill: T = Hindi voice + 1.3 s (60-90 s).
@@ -43,8 +42,8 @@ T = 76.4 s | clips 5 x 8 s Veo 3.1 Lite = 50 cr | images REF_world + 21 stills
 The same table drives the master prompt (one clip prompt per CLIP, shots in table order with these durations;
 one image prompt per IMG) and later the shortkit SHOTS list (end_time = the next row's voice start).
 
-## English (same footage, its own times)
-Same sentence order → same footage rows. From `short\short_en\_work\transcript.txt` add an `en time` column: each row
+## English (skip unless the user asked for an English Short too)
+Same footage, its own times. Same sentence order → same footage rows. From `short\short_en\_work\transcript.txt` add an `en time` column: each row
 starts at the English word that matches the row's Hindi words. English usually runs shorter, so still holds shrink
 (keep ≥ 1.0 s; a row that would fall under that merges into its neighbour and the still is skipped in English) and
 clip shots use less of their 8 s. If English runs longer at a spot, hold the still longer (≤ 2.4 s) or use a clip's

@@ -43,6 +43,7 @@ for _s in (sys.stdout, sys.stderr):              # Hindi etc. in the Windows con
 KIT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(KIT))
 import musictaste                                      # <toolkit>/musictaste.py: music by the taste of the script
+import mmsalign                                        # <toolkit>/mmsalign.py: script-to-voice word timing (MMS)
 FPS = 30
 W, H = 1080, 1920
 VIDEO_OVERSCAN = 1.045          # hides black borders of AI clips
@@ -611,16 +612,22 @@ def cmd_analyze(proj):
     if lang in (None, "", "auto"):
         lang = detect_lang(vp)
     A["lang"] = lang
-    print(f"== voiceover transcription (faster-whisper, lang {lang})")
+    print(f"== voiceover word timing (lang {lang})")
     A["voice"] = {"file": vfile, "dur": float(probe(vp)["format"]["duration"]), "sig": sig}
     wj = os.path.join(wd, "words.json")
     if os.path.exists(wj) and same and plang == lang and "--retranscribe" not in sys.argv:
         print(r"  reusing _work\words.json (pass --retranscribe to redo)")
         words = json.load(open(wj, encoding="utf-8"))
+        sc = None
     else:
+        sc = voice_script(proj, vfile)
+        words = None
+        if sc and "--no-script" not in sys.argv and "--no-mms" not in sys.argv:
+            words = mms_words(vp, read_script(sc), os.path.basename(sc))
+    if words is None:
+        print(f"  transcribing with faster-whisper (lang {lang})")
         words = transcribe(vp, lang)
         words = fill_gaps(vp, words, lang)
-        sc = voice_script(proj, vfile)
         if sc and "--no-script" not in sys.argv:
             new, matched = align_script(words, read_script(sc))
             if matched >= 0.4:
@@ -629,6 +636,8 @@ def cmd_analyze(proj):
                 words = new
             else:
                 print(f"  {os.path.basename(sc)} matches the audio poorly ({matched:.0%}): captions use what Whisper heard")
+        json.dump(words, open(wj, "w", encoding="utf-8"), indent=0, ensure_ascii=False)
+    elif sc is not None or not os.path.exists(wj) or "--retranscribe" in sys.argv:     # fresh MMS timing
         json.dump(words, open(wj, "w", encoding="utf-8"), indent=0, ensure_ascii=False)
     with open(os.path.join(wd, "transcript.txt"), "w", encoding="utf-8") as f:
         line, t0 = [], None
@@ -924,6 +933,43 @@ def align_script(words, text):
         out[k][2] = max(out[k][2], out[k][1] + 0.01)
     matched = sum(n for *_, n in sm.get_matching_blocks()) / max(1, len(b))
     return out, matched
+
+
+MMS_MIN = 0.5          # whole voiceover: read from this script ~0.85-0.95, another text ~0.4 (measured)
+
+
+def mms_words(path, text, name):
+    """Captions = the script's words, each force-aligned to the voice by the MMS aligner (local CPU, never skips a
+    sentence). None when the aligner can't run or the voice doesn't read this script -> Whisper is used instead."""
+    why = mmsalign.available()
+    if why:
+        print(f"  MMS aligner not available ({why}): using Whisper")
+        return None
+    sw = [w.replace("॥", ".").replace("।", ".") for w in text.split()]    # house style: sentences end with "."
+    print(f"  aligning {name} to the voice (MMS forced alignment) ...", flush=True)
+    try:
+        res, _ = mmsalign.align_tokens(path, sw, engine="mms", verbose=False)
+    except Exception as e:  # noqa: BLE001
+        print(f"  MMS alignment failed ({e}): using Whisper")
+        return None
+    conf = sum(r[3] for r in res) / max(1, len(res))
+    if conf < MMS_MIN:
+        print(f"  {name} matches the voice poorly (aligner confidence {conf:.0%}): using Whisper")
+        return None
+    print(f"  captions use the script text of {name}, every word timed to the voice by MMS (confidence {conf:.0%}). "
+          "--no-mms uses Whisper")
+    sent, low = [], 0                                  # sentences the voice may not say as written
+    for w, s, e, c in res:
+        sent.append((w, s, c))
+        if w[-1:] in ".!?" or w is res[-1][0]:
+            m = sum(x[2] for x in sent) / len(sent)
+            if m < 0.6:
+                low += 1
+                print(f"  check {sent[0][1]:.1f}s (confidence {m:.0%}): the voice may not say \"{' '.join(x[0] for x in sent)}\"")
+            sent = []
+    if low:
+        print(f"  {low} sentence(s) to listen to: misread -> fix the voiceover, or WORD_FIX in short_config.py")
+    return [[w, round(s, 2), round(e, 2)] for w, s, e, _ in res]
 
 
 def voice_script(proj, vfile):
@@ -2541,7 +2587,7 @@ def cmd_doctor():
         line("--enable-libharfbuzz" in v, "ffmpeg with libharfbuzz (Hindi captions)", "use the gyan.dev *full* build")
         line("--enable-libass" in v, "ffmpeg with libass (English captions)", "use the gyan.dev *full* build")
     for mod, pip in (("numpy", "numpy"), ("PIL", "pillow"), ("faster_whisper", "faster-whisper"),
-                     ("scenedetect", "scenedetect")):
+                     ("scenedetect", "scenedetect"), ("torchaudio", "torch torchaudio")):
         line(importlib.util.find_spec(mod) is not None, f"python package {pip}", f"python -m pip install {pip}")
     for f in ("impact.ttf", "ariblk.ttf", "arial.ttf", "NirmalaB.ttf"):
         line(os.path.exists(os.path.join("C:/Windows/Fonts", f)), f"Windows font {f}", "install the font")
@@ -2561,7 +2607,7 @@ SKILL_TARGETS = [("Claude Code", os.path.join("~", ".claude", "skills")),
                  ("Antigravity", os.path.join("~", ".gemini", "config", "skills"))]
 ANTIGRAVITY_NOTE = os.path.join(KIT, "..", "antigravity_note.md")   # tool mapping appended to Antigravity copies
 OLD_AG_MARK = ".installed-by-toolkit-antigravity"      # marker of the retired Flowkit-era Antigravity installs
-OLD_SKILLS = ("make-short", "make-short-hindi", "warrior-flow-promt")   # retired skills; install removes only its own copies
+OLD_SKILLS = ("make-short", "make-short-hindi", "warrior-flow-promt", "angrezi-adda-word-explainer")   # retired skills; install removes only its own copies
 SKILL_MARK = "<!-- installed by shortkit install -->"
 
 

@@ -37,7 +37,7 @@ In `D:\Toolkit\dockit\skill\jigyasa-expedition-journal\references\` (also next t
 | `transition_cycle` | `["page","burn","ink","fade","page","blur","burn","ink"]` | page turn, film burn and ink blot, in turn |
 | `transition_volume` | `0.6` | transition sounds at 60 % |
 | `captions` | `false` | nothing burned in; the Hindi `.hi.srt` is written for upload |
-| (transcription) | always local | word timing by faster-whisper on this PC (~30 s per chapter, no internet, no API key, no quota); there is no online option |
+| (transcription) | always local | word timing: the script is force-aligned to each recording by the MMS aligner on this PC (~1 s per second of audio, no internet after its one-time model download, no API key, no quota); faster-whisper only if torch is missing; there is no online option |
 | `subscribe_at` | `[0.42, 0.7]` | subscribe pop-ups after the hook, never inside it; DK moves each one to the nearest clear moment (top-left over a full picture with no place stamp, bottom-right on a plate page, never over a fact) |
 | `title_sec` / `outro_sec` | `3.4` / `7` | the ink title page, the end screen |
 | (look) | automatic | the comment question and the end screen are drawn in the skin's own paper and type, and the music bed has its dead stops squeezed so there is no silent hole on the title page |
@@ -165,17 +165,18 @@ AI Studio and drops the files in the project.
      (`--force` keeps the old audio only if the user says the wording change doesn't matter).
 
 ### Step 3 B — Transcribe the chapters and analyse the timing (before any Flow prompt)
-1. `DK timing "<proj>"` (local Whisper, ~30 s per chapter the first time, cached after) → `<proj>\timing.md` and
+1. `DK timing "<proj>"` (local MMS aligner, ~1 s per second of audio the first time, cached after) → `<proj>\timing.md` and
    `_dk\timing.json`: every scene's start / end / length in the final video, the words the voice really says in that
    window, and flags. Read the whole `timing.md`.
 2. Fix what the flags say, in `documentary.json`:
    - **long** (over ~1.6 × the pace's scene length) → split the scene in two at a sentence or comma: two scenes with
      ids like `s07` + `s07a`, the `text` and `caption` cut at the same word, a `prompt` for each half. The chapter's
      words stay the same, so **no re-recording**. **short** (< 2 s) → merge it into its neighbour.
-   - **voice differs** → compare the heard words with the script. Whisper's Hindi spelling slips and digits
-     ("2018" for "दो हज़ार अठारह") are fine. A real misread or a skipped / added line → ask the user to re-make only
-     that chapter (same voice) and stop until "voice ready" again.
-   - **not transcribed** → Whisper missed those words and the timing is spread from the neighbours: fine, unless a whole
+   - **voice differs** → the aligner is not sure the voice says that scene's words (its confidence is shown; words it
+     doubts are marked `(?)`). Listen to that scene. A real misread or a skipped / added line → ask the user to re-make
+     only that chapter (same voice) and stop until "voice ready" again. Digits ("2018" read as "दो हज़ार अठारह") are
+     fine.
+   - **not transcribed** → (Whisper fallback only) Whisper missed those words and the timing is spread from the neighbours: fine, unless a whole
      chapter is missing (then ask the user to check that recording).
    - **clip_prompt on a scene over 8.5 s** → split the scene or move the clip.
    - video length outside ±10 % of the target → add or cut lines; the user re-records only those chapters.

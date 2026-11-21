@@ -42,7 +42,7 @@ summing to 8 s.
 
 ## 1. Agent Instructions (paste into the Agent Instructions box at the bottom of the prompt box)
 ```
-This project makes the footage for one 9:16 vertical YouTube Short (Hindi and English versions) about {{topic}}. Rules for every
+This project makes the footage for one 9:16 vertical YouTube Short in Hindi about {{topic}}. Rules for every
 generation in this project:
 - Format: 9:16 portrait, exactly 1 output per prompt. Images: Nano Banana 2.1. Videos: Veo 3.1 Lite only,
   Ingredients to video, 8 seconds, 720p — never Omni Flash, Veo Fast/Quality, another length or more than 1 output.

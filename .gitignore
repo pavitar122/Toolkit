@@ -14,6 +14,7 @@ gemini_key*
 *.key
 .env
 .env.*
+!.env.example
 
 # Large media (music libraries, renders) — keep out of git
 *.mp4
@@ -26,6 +27,15 @@ gemini_key*
 *.ogg
 *.zip
 *.7z
+*.wav.bak
+
+# ML model weights / caches (MMS aligner, Whisper download into ~/.cache, never the repo)
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.ckpt
+.cache/
 
 # Scratch / OS junk
 _tmp/
@@ -36,3 +46,15 @@ _old_skills/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Generated output and per-project scratch (renders, TTS takes, alignment caches)
+out/
+_work/
+_dk/
+renders/
+# ...except the small cached sample that make_theme_gallery.py reuses (no TTS calls needed)
+!english-unlocked-shorts/assets/examples/sample-cache/*/_work/
+
+# Editors
+.vscode/
+.idea/

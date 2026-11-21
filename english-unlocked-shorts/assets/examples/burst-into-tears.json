@@ -1,0 +1,76 @@
+{
+  "word": "burst into tears",
+  "kind": "phrase",
+  "channel": "English Unlocked",
+  "voice": "Bodi",
+  "segments": [
+    {
+      "id": "hook",
+      "type": "hook",
+      "text": "BURST INTO TEARS — जब आँसू रोकना नामुमकिन हो जाए!",
+      "tts_text": "Burst into tears — जब आँसू रोकना नामुमकिन हो जाए!",
+      "display": { "title": "BURST INTO TEARS", "subtitle": "जब आँसू <b>रोकना नामुमकिन</b> हो जाए!" }
+    },
+    {
+      "id": "intro",
+      "type": "intro",
+      "text": "आज सीखेंगे एक ऐसा phrase, जो आपकी English में emotions भर देगा। Phrase है — burst into tears. इसे बोलते हैं: बर्स्ट इन्टू टियर्स।",
+      "display": { "word": "burst into tears", "pron": "बर्स्ट इन्टू टियर्स" }
+    },
+    {
+      "id": "literal",
+      "type": "literal",
+      "text": "शब्दशः देखो, तो burst मतलब फटना, और tears मतलब आँसू — यानी आँसुओं में फट पड़ना? नहीं! असली मतलब है — अचानक फूट-फूट कर रो पड़ना।",
+      "display": { "literal": "आँसुओं में फट पड़ना?", "literal_cue": "शब्दशः", "real": "अचानक <b>फूट-फूट कर</b> रो पड़ना", "real_cue": "असली" }
+    },
+    {
+      "id": "usage",
+      "type": "usage",
+      "text": "Use करना simple है: कोई भी person, फिर burst into tears. Present में \"bursts\", past में भी \"burst\", और continuous में \"bursting\".",
+      "display": { "label": "How to use", "pattern": "Someone + <b>burst into tears</b>", "forms": ["bursts", "burst", "bursting"] }
+    },
+    {
+      "id": "ex1",
+      "type": "example",
+      "text": "Example one: \"When she heard the news, she burst into tears.\" — मतलब, खबर सुनते ही वो फूट-फूट कर रोने लगी।",
+      "display": { "label": "Example 1", "en": "When she heard the news, she burst into tears.", "hi": "खबर सुनते ही वो फूट-फूट कर रोने लगी।" }
+    },
+    {
+      "id": "ex2",
+      "type": "example",
+      "text": "Example two: \"The little boy burst into tears when his ice cream fell.\" — यानी आइसक्रीम गिरी, और बच्चा तुरंत रो पड़ा।",
+      "display": { "label": "Example 2", "en": "The little boy burst into tears when his ice cream fell.", "hi": "आइसक्रीम गिरी, और बच्चा तुरंत रो पड़ा।" }
+    },
+    {
+      "id": "ex3",
+      "type": "example",
+      "text": "Example three: \"My mother burst into tears of joy at my graduation.\" — मतलब, ये आँसू ख़ुशी के भी हो सकते हैं!",
+      "display": { "label": "Example 3", "en": "My mother burst into tears of joy at my graduation.", "hi": "ये आँसू ख़ुशी के भी हो सकते हैं!" }
+    },
+    {
+      "id": "mistake",
+      "type": "mistake",
+      "text": "एक common mistake — लोग बोलते हैं: \"She bursted into tears\" — ये गलत है! Burst की past form भी burst ही होती है। तो सही है: \"She burst into tears.\"",
+      "display": {
+        "wrong": "She bursted into tears",
+        "wrong_word": "bursted",
+        "right": "She burst into tears",
+        "right_word": "burst",
+        "right_cue": "सही",
+        "note": "burst → burst → burst <b>(bursted नहीं!)</b>"
+      }
+    },
+    {
+      "id": "similar",
+      "type": "synonyms",
+      "text": "Similar phrases: \"break down\", \"cry your eyes out\". और English में class दिखानी हो, तो कहो \"dissolve into tears\" — मतलब आँसुओं में डूब जाना!",
+      "display": { "items": ["break down", "cry your eyes out", "dissolve into tears"], "highlight": "dissolve into tears" }
+    },
+    {
+      "id": "outro",
+      "type": "outro",
+      "text": "अगला phrase और भी interesting है — English Unlocked को subscribe करो!",
+      "display": { "next": "अगला phrase और भी <b>interesting</b> है!" }
+    }
+  ]
+}

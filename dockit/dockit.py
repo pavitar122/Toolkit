@@ -1,6 +1,7 @@
 """dockit - image-only documentaries: Google Flow images + hand-made voiceover + Remotion edit.
 
-    python dockit.py doctor                       check node / ffmpeg / Remotion / Whisper
+    python dockit.py doctor   [--install]         check node / ffmpeg / Remotion (global npm install) / Whisper;
+                                                  --install first installs the global Remotion + its Chrome
     python dockit.py new      <folder> --title "..." --skin manuscript|archive|expedition|noir [--pace fast|medium] [--name X]   start a project
     python dockit.py prompts  <project>           write prompts.txt for Google Flow, list missing images
     python dockit.py master   <project>           master_prompt.md for Google Flow's Agent mode (all images + clips)
@@ -19,7 +20,8 @@
 
 documentary.json (written by `new --skin`; the jigyasa-* skills describe every key):
     skin, title, subtitle, accent, image_style, outro, voice {speaker, model, style, speed},
-    (word timing is always local: faster-whisper on the CPU)
+    (word timing is always local: the script is force-aligned to each recording with the MMS aligner,
+     faster-whisper when torch/torchaudio are not installed)
     chapters: [{title, scenes: [{id, text, prompt, move, focus, fact: [big, sub]}]}]
 """
 import array
@@ -42,6 +44,7 @@ import transcribe
 KIT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(KIT))
 import musictaste                                      # <toolkit>/musictaste.py: music by the taste of the script
+import mmsalign                                        # <toolkit>/mmsalign.py: script-to-voice word timing (MMS)
 REMOTION = os.path.join(KIT, "remotion")
 FPS = 30
 INTRO = 5.0           # title card seconds
@@ -1341,7 +1344,7 @@ def with_music(snd, music, reveal_s, length_s):
     return out
 
 
-# ---------------------------------------------------------------- word timing: local Whisper only + alignment
+# ---------------------------------------------------------------- word timing: MMS forced alignment (Whisper fallback)
 def norm(w):
     w = w.lower().replace("\u093c", "").replace("\u0901", "\u0902").replace("\u200d", "").replace("\u200c", "")
     return re.sub(r"[^\w\u0900-\u097f]", "", w).replace("\u0964", "")
@@ -1359,6 +1362,46 @@ def heard_words(wav, lang, proj):
         json.dump({"engine": used, "words": words}, open(cache, "w", encoding="utf-8"), ensure_ascii=False)
         print(f"  word timing: {os.path.basename(wav)} by {used} ({len(words)} words)", flush=True)
     return words
+
+
+MMS_MIN = 0.6          # scene confidence: read correctly ~0.85-0.95, different words ~0.4 (measured)
+_MMS_STATE = {}
+
+
+def script_times(wav, toks, proj):
+    """[(start, end, score)] for every script token of one chapter wav: the script force-aligned to the recording
+    (MMS, local CPU, cached in _dk/align). None when the aligner cannot run here -> the caller uses Whisper."""
+    if "why" not in _MMS_STATE:
+        _MMS_STATE["why"] = mmsalign.available()
+        if _MMS_STATE["why"]:
+            print(f"  word timing: MMS aligner not available ({_MMS_STATE['why']}); using Whisper", flush=True)
+    if _MMS_STATE["why"]:
+        return None
+    h = hashlib.md5(open(wav, "rb").read()).hexdigest()[:16]
+    th = hashlib.md5(" ".join(toks).encode("utf-8")).hexdigest()[:10]
+    cache = os.path.join(work(proj, "align"), f"{h}_mms_{th}.json")
+    if os.path.exists(cache):
+        return [tuple(x) for x in json.load(open(cache, encoding="utf-8"))["times"]]
+    print(f"  word timing: {os.path.basename(wav)} (MMS forced alignment) ...", flush=True)
+    try:
+        res, _ = mmsalign.align_tokens(wav, toks, engine="mms", verbose=False)
+    except Exception as e:  # noqa: BLE001
+        print(f"  word timing: MMS failed on {os.path.basename(wav)} ({e}); using Whisper", flush=True)
+        return None
+    times = [(s, e, sc) for _, s, e, sc in res]
+    json.dump({"engine": "mms", "times": times}, open(cache, "w", encoding="utf-8"))
+    conf = sum(t[2] for t in times) / max(1, len(times))
+    print(f"  word timing: {os.path.basename(wav)} by MMS ({len(times)} words, confidence {conf:.0%})", flush=True)
+    return times
+
+
+def chapter_tokens(ch):
+    toks, owner = [], []
+    for si, sc in enumerate(ch["scenes"]):
+        tk = spoken_tokens(sc["text"])
+        toks += tk
+        owner += [si] * len(tk)
+    return toks, owner
 
 
 def align(tokens, heard, total):
@@ -1510,13 +1553,13 @@ def timeline(proj, doc, words=True):
     for ci, ch in enumerate(chapters):
         s0, d = starts[ci], durs[ci]
         speech.append((s0, s0 + d))
-        toks, owner = [], []
-        for si, sc in enumerate(ch["scenes"]):
-            tk = spoken_tokens(sc["text"])
-            toks += tk
-            owner += [si] * len(tk)
-        heard = heard_words(wavs[ci], lang, proj) if words else None
-        times = align(toks, heard, d)
+        toks, owner = chapter_tokens(ch)
+        mms = script_times(wavs[ci], toks, proj) if words else None
+        if mms:
+            times = [(a, b) for a, b, _ in mms]
+        else:
+            heard = heard_words(wavs[ci], lang, proj) if words else None
+            times = align(toks, heard, d)
         block_start = 0.0 if (hook and ci == 0) else (cards[ci - (1 if hook else 0)]["start"] if cards_on else None)
         if not hook and ci == 0 and "title" in front:
             block_start = front["title"][0]          # the first image sits under the title
@@ -1625,7 +1668,8 @@ def timing_path(proj):
 
 
 def cmd_timing(args):
-    """timing <project>: transcribes every chapter recording (local Whisper) and writes timing.md + _dk/timing.json:
+    """timing <project>: times every chapter recording (script force-aligned by MMS, else local Whisper) and writes
+    timing.md + _dk/timing.json:
     each scene's start / end / length in the final video, the words the voice really says there, and flags (long
     scene to split, short scene to merge, voice differs from the script, clip longer than its scene). Run it after
     `tts`, before `master`, so the Flow prompts are written for the scenes as they are actually timed."""
@@ -1641,17 +1685,30 @@ def cmd_timing(args):
     for ci, ch in enumerate(doc["chapters"]):
         for sc in ch["scenes"]:
             owner[sc["id"]] = (ci, sc)
-    heard = [[(w, tl["starts"][ci] + a, tl["starts"][ci] + b) for w, a, b in heard_words(wavs[ci], lang, proj)]
-             for ci in range(len(doc["chapters"]))]
+    heard = []                                   # per chapter: (word, start, end, aligner score or None)
+    for ci, ch in enumerate(doc["chapters"]):
+        s0 = tl["starts"][ci]
+        toks, _ = chapter_tokens(ch)
+        mms = script_times(wavs[ci], toks, proj)
+        if mms:
+            heard.append([(w, s0 + a, s0 + b, sc) for w, (a, b, sc) in zip(toks, mms)])
+        else:
+            heard.append([(w, s0 + a, s0 + b, None) for w, a, b in heard_words(wavs[ci], lang, proj)])
     rows, warn = [], 0
     for i, s in enumerate(tl["scenes"]):
         ci, sc = owner[s["id"]]
         nxt = tl["scenes"][i + 1]["start"] if i + 1 < len(tl["scenes"]) else 1e9
-        said = [w for w, a, b in heard[ci] if s["start"] - 0.3 <= (a + b) / 2 < nxt]
+        inside = [x for x in heard[ci] if s["start"] - 0.3 <= (x[1] + x[2]) / 2 < nxt]
         ln = s["end"] - s["start"]
-        h = "".join(norm(w) for w in said)       # letter level: Whisper's Hindi spelling slips don't count
-        ratio = max(difflib.SequenceMatcher(None, "".join(norm(t) for t in spoken_tokens(sc.get(k) or "")), h,
-                                            autojunk=False).ratio() for k in ("text", "caption")) if h else None
+        if inside and inside[0][3] is not None:  # MMS: the scene's own words + how sure the aligner is they are said
+            said = [w + ("(?)" if sc_ < 0.3 else "") for w, a, b, sc_ in inside]
+            ratio = sum(x[3] for x in inside) / len(inside)
+        else:
+            said = [w for w, a, b, _ in inside]
+            h = "".join(norm(w) for w in said)       # letter level: Whisper's Hindi spelling slips don't count
+            ratio = max(difflib.SequenceMatcher(None, "".join(norm(t) for t in spoken_tokens(sc.get(k) or "")), h,
+                                                autojunk=False).ratio() for k in ("text", "caption")) if h else None
+        mms_row = bool(inside) and inside[0][3] is not None
         flags = []
         framed = i + 1 < len(tl["scenes"]) and tl["scenes"][i + 1]["start"] == tl["front"].get("title", (None,))[0]
         under_title = s["start"] == tl["front"].get("title", (None,))[0]   # runs on under the sting / title page
@@ -1661,8 +1718,9 @@ def cmd_timing(args):
             flags.append(f"short ({ln:.1f} s): merge with the scene before or after")
         if ratio is None:
             flags.append("not transcribed: timing spread from the neighbours, listen to check")
-        elif ratio < 0.55:
-            flags.append(f"voice differs from the script ({ratio:.0%} match): listen; misread -> re-record the chapter")
+        elif ratio < (MMS_MIN if mms_row else 0.55):
+            flags.append(f"voice differs from the script ({ratio:.0%} {'aligner confidence' if mms_row else 'match'}): "
+                         "listen; misread -> re-record the chapter")
         if sc.get("clip_prompt") and ln > 8.5:
             flags.append(f"clip_prompt on a {ln:.1f} s scene: a clip is 8 s, split the scene or drop the clip")
         warn += len(flags)
@@ -1674,7 +1732,7 @@ def cmd_timing(args):
               indent=1, ensure_ascii=False)
     lens = [r["len"] for r in rows]
     L = [f"# Timing - {doc.get('title', '')}", "",
-         f"Transcribed from your recordings. Video {mmss(tl['total'])} ({tl['total'] / 60:.1f} min"
+         f"Timed from your recordings. Video {mmss(tl['total'])} ({tl['total'] / 60:.1f} min"
          + (f", target {doc['minutes']} min" if doc.get("minutes") else "") + f"), {len(rows)} scenes, "
          f"scene length avg {sum(lens) / len(lens):.1f} s (pace target ~{target} s), min {min(lens):.1f}, "
          f"max {max(lens):.1f}. {warn} flag(s).", "",
@@ -1993,17 +2051,68 @@ GL = os.environ.get("DK_GL", "angle")         # Chrome draws with the GPU: ~20 %
 CONCURRENCY = int(os.environ.get("DK_CONCURRENCY", "3"))   # 3 tabs was fastest on the 2-core / 4-thread laptop
 
 
+# Remotion is installed globally (npm install -g), not inside the kit, at these exact versions so renders stay the same.
+# The kit keeps only the compositions (remotion/src), stills.mjs and remotion.config.ts; node gets the global
+# node_modules on NODE_PATH, and Chrome Headless Shell lives with the global renderer.
+REMOTION_VERSION = "4.0.530"
+REMOTION_PACKAGES = [f"{p}@{REMOTION_VERSION}" for p in ("@remotion/cli", "@remotion/bundler", "@remotion/renderer",
+                                                         "@remotion/google-fonts", "remotion")] + \
+    ["react@18.3.1", "react-dom@18.3.1"]
+_NPM_ROOT = []
+
+
+def npm_root():
+    """The global node_modules folder (`npm root -g`); None when npm is missing."""
+    if not _NPM_ROOT:
+        r = subprocess.run("npm root -g", shell=True, capture_output=True, text=True) if shutil.which("npm") else None
+        _NPM_ROOT.append(r.stdout.strip() if r and r.returncode == 0 and r.stdout.strip() else None)
+    return _NPM_ROOT[0]
+
+
+def remotion_paths():
+    g = npm_root() or ""
+    renderer = os.path.join(g, "@remotion", "renderer")
+    # `remotion browser ensure` run in the renderer's folder keeps Chrome in its node_modules/.remotion (Windows build)
+    return {"modules": g, "cli": os.path.join(g, "@remotion", "cli", "remotion-cli.js"), "renderer": renderer,
+            "browser": os.path.join(renderer, "node_modules", ".remotion", "chrome-headless-shell", "win64",
+                                    "chrome-headless-shell-win64", "chrome-headless-shell.exe")}
+
+
+def remotion_wrong():
+    """The REMOTION_PACKAGES that are not installed globally at exactly that version."""
+    wrong = []
+    for spec in REMOTION_PACKAGES:
+        name, want = spec.rsplit("@", 1)
+        try:
+            have = json.load(open(os.path.join(npm_root() or "", *name.split("/"), "package.json"), encoding="utf-8"))
+        except (OSError, ValueError):
+            have = {}
+        if have.get("version") != want:
+            wrong.append(spec)
+    return wrong
+
+
 def ensure_remotion():
-    if not os.path.isdir(os.path.join(REMOTION, "node_modules")):
-        print("installing Remotion (first run) ...", flush=True)
-        subprocess.run("npm install --no-audit --no-fund", cwd=REMOTION, shell=True, check=True)
+    """Installs the global Remotion (and its Chrome) when missing; returns its paths and the env for node."""
+    if not npm_root():
+        die("npm is not on PATH: install Node 18+ from nodejs.org")
+    p = remotion_paths()
+    if remotion_wrong():
+        print(f"installing Remotion {REMOTION_VERSION} globally (first run) ...", flush=True)
+        subprocess.run("npm install -g --no-audit --no-fund " + " ".join(REMOTION_PACKAGES), shell=True, check=True)
+    if not os.path.exists(p["browser"]):
+        print("downloading Chrome Headless Shell for Remotion (first run) ...", flush=True)
+        subprocess.run(["node", p["cli"], "browser", "ensure"], cwd=p["renderer"], check=True)
+        if not os.path.exists(p["browser"]):
+            die(f"Chrome Headless Shell is not at {p['browser']}")
+    env = dict(os.environ, NODE_PATH=os.pathsep.join(x for x in (p["modules"], os.environ.get("NODE_PATH")) if x))
+    return p, env
 
 
 def remotion(args, public=None):
-    ensure_remotion()
-    args = args + ([f"--public-dir={public}"] if public else []) + [f"--gl={GL}"]
-    cmd = "npx remotion " + " ".join(f'"{a}"' if " " in a or "\\" in a else a for a in args)
-    r = subprocess.run(cmd, cwd=REMOTION, shell=True)
+    p, env = ensure_remotion()
+    args = args + ([f"--public-dir={public}"] if public else []) + [f"--gl={GL}", f"--browser-executable={p['browser']}"]
+    r = subprocess.run(["node", p["cli"], *args], cwd=REMOTION, env=env)
     if r.returncode:
         die("Remotion render failed (see the output above)")
 
@@ -2014,8 +2123,8 @@ def stills(jobs, public=None):
     os.makedirs(os.path.dirname(spec), exist_ok=True)
     json.dump({"publicDir": public, "jobs": [{"comp": c, "props": p, "frame": f, "out": o, "quality": 92}
                                              for c, p, f, o in jobs]}, open(spec, "w", encoding="utf-8"))
-    ensure_remotion()
-    r = subprocess.run(["node", "stills.mjs", spec], cwd=REMOTION, env={**os.environ, "DK_GL": GL})
+    p, env = ensure_remotion()
+    r = subprocess.run(["node", "stills.mjs", spec], cwd=REMOTION, env={**env, "DK_GL": GL, "DK_BROWSER": p["browser"]})
     if r.returncode:
         die("Remotion still failed (see the output above)")
 
@@ -2208,7 +2317,7 @@ def cmd_meta(args, tl=None):
 
 
 # ---------------------------------------------------------------- doctor
-def cmd_doctor(_):
+def cmd_doctor(args):
     ok = True
 
     def line(good, what, fix=""):
@@ -2217,8 +2326,14 @@ def cmd_doctor(_):
         print(f"  {'OK     ' if good else 'MISSING'}  {what}" + ("" if good else f"  -> {fix}"))
     line(shutil.which("ffmpeg") is not None, "ffmpeg", "install ffmpeg and add it to PATH")
     line(shutil.which("node") is not None, "Node.js", "install Node 18+ from nodejs.org")
-    line(os.path.isdir(os.path.join(REMOTION, "node_modules", "remotion")), "Remotion packages",
-         f"cd \"{REMOTION}\" && npm install")
+    if "--install" in args and shutil.which("node"):
+        ensure_remotion()                                       # install.bat: global Remotion + its Chrome
+    wrong = remotion_wrong() if npm_root() else REMOTION_PACKAGES
+    line(not wrong, f"Remotion {REMOTION_VERSION}, global ({npm_root() or 'npm not found'})",
+         "python dockit.py doctor --install  (npm install -g " + " ".join(wrong) + ")")
+    rp = remotion_paths()
+    line(os.path.exists(rp["browser"]), "Chrome Headless Shell for Remotion",
+         f"python dockit.py doctor --install  (or in \"{rp['renderer']}\": remotion browser ensure)")
     print("  (voiceover is made by hand in Google AI Studio: `dockit.py narration`, then `dockit.py tts`; no API key needed)")
     try:
         import numpy  # noqa: F401
@@ -2231,8 +2346,11 @@ def cmd_doctor(_):
         has_fw = True
     except ImportError:
         has_fw = False
-    line(has_fw, "faster-whisper (local word timing)",
+    line(has_fw, "faster-whisper (word timing fallback)",
          "python -m pip install faster-whisper")
+    why = mmsalign.available()
+    line(not why, "MMS aligner (script-to-voice word timing: torch + torchaudio)",
+         "python -m pip install torch torchaudio")
     print("all good" if ok else "fix the MISSING lines")
 
 
