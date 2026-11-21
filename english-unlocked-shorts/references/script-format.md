@@ -7,6 +7,7 @@
   "channel": "English Unlocked",
   "voice": "Bodi",                  // Gemini prebuilt voice (optional)
   "style": "...",                   // TTS direction (optional; omit for the built-in dynamic teacher style)
+  "language_code": "en-IN",         // TTS locale (optional; default en-IN = Indian English accent)
   "pace": "dynamic",                // dynamic | calm | flat (optional, --pace overrides)
   "tempo": 1.0,                     // 0.95-1.05 global speed on top of the pace profile (optional)
   "thumbnail": {                    // optional: override thumbnail text (all keys optional)

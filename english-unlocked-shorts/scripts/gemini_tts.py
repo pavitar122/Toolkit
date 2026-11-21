@@ -26,13 +26,19 @@ API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateC
 DEFAULT_MODEL = "gemini-3.8-flash-tts"
 FALLBACK_MODEL = "gemini-3.1-flash-tts-preview"
 DEFAULT_VOICE = "Bodi"
+DEFAULT_LANGUAGE = "en-IN"  # Indian English locale: keeps the English parts in an Indian accent
 DEFAULT_STYLE = (
+    "ACCENT (most important, for the WHOLE transcript): you are an Indian teacher from Delhi with a strong, natural "
+    "Indian accent. Every English word - the word of the day, the example sentences, the hook, the subscribe line - "
+    "must be spoken in Indian English exactly the way an Indian speaks it, with the same voice and accent as the "
+    "Hindi parts: Indian vowels, retroflex t and d, tapped r, syllable-timed Indian rhythm and intonation. "
+    "Never switch to an American or British accent when a sentence is in English, not even for a single word. "
     "You are a popular Indian YouTube Shorts English teacher talking to a friend in Hinglish (Hindi mixed with "
-    "English), with a natural Indian accent: speak the Hindi like a native Hindi speaker and the English words and "
-    "sentences in clear Indian English (Indian pronunciation and rhythm, not American or British). Keep the energy "
+    "English); speak the Hindi like a native Hindi speaker. Keep the energy "
     "high and the pace dynamic, never flat: say the opening hook with punch and excitement; rattle through the "
     "Hindi explanations quickly and conversationally; slow down and articulate "
-    "every quoted English example sentence and the word of the day clearly so a learner can repeat it; take a "
+    "every quoted English example sentence and the word of the day clearly (still in the Indian accent) so a "
+    "learner can repeat it; take a "
     "short dramatic pause just before revealing the word, the correct answer and the impressive upgrade word; "
     "sound genuinely surprised at the common mistake; finish the subscribe line fast and upbeat. "
     "Read only the transcript below, exactly as written"
@@ -69,7 +75,7 @@ def api_key():
     return key
 
 
-def synth(text, voice, model, key, style=None, retries=6):
+def synth(text, voice, model, key, style=None, retries=6, language=DEFAULT_LANGUAGE):
     """Return raw PCM bytes (24 kHz, mono, 16-bit) for `text`."""
     prompt = f"{style}:\n{text}" if style else text
     body = {
@@ -79,6 +85,8 @@ def synth(text, voice, model, key, style=None, retries=6):
             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
         },
     }
+    if language:
+        body["generationConfig"]["speechConfig"]["languageCode"] = language
     data = json.dumps(body).encode("utf-8")
     delay = 8
     last_err = None
@@ -100,6 +108,9 @@ def synth(text, voice, model, key, style=None, retries=6):
         except urllib.error.HTTPError as e:
             msg = e.read().decode("utf-8", "ignore")[:300]
             last_err = f"HTTP {e.code}: {msg}"
+            if e.code == 400 and language and "language" in msg.lower():
+                print(f"   languageCode {language!r} not accepted - retrying without it", file=sys.stderr)
+                return synth(text, voice, model, key, style, retries, language=None)
             if e.code in (400, 401, 403, 404):  # not retryable
                 raise RuntimeError(last_err)
         except (urllib.error.URLError, TimeoutError, KeyError, IndexError) as e:
@@ -125,6 +136,7 @@ def generate(script, out_dir, voice=None, model=None, style=None, pause=3.0, for
     voice = voice or script.get("voice") or DEFAULT_VOICE
     model = model or script.get("tts_model") or DEFAULT_MODEL
     style = style if style is not None else script.get("style", DEFAULT_STYLE)
+    language = script.get("language_code", DEFAULT_LANGUAGE)
 
     if single_request:
         wav = out_dir / "narration_raw.wav"
@@ -134,19 +146,19 @@ def generate(script, out_dir, voice=None, model=None, style=None, pause=3.0, for
             t = (seg.get("tts_text") or seg["text"]).strip()
             texts.append(t)
         full_text = "\n\n".join(texts)
-        h = hashlib.sha256(f"{model}|{voice}|{style}|{full_text}".encode()).hexdigest()
+        h = hashlib.sha256(f"{model}|{voice}|{language}|{style}|{full_text}".encode()).hexdigest()
         if not force and wav.exists() and meta.exists() and meta.read_text() == h:
             print(f"[tts] full narration: cached ({wav.name})")
             return {"full": wav}
 
         print(f"[tts] generating full narration in 1 request ({len(full_text)} chars, voice={voice}, model={model})")
         try:
-            pcm = synth(full_text, voice, model, key, style)
+            pcm = synth(full_text, voice, model, key, style, language=language)
         except RuntimeError as e:
             if model != FALLBACK_MODEL and ("404" in str(e) or "voice" in str(e).lower()):
                 print(f"   model {model} failed ({e}), falling back to {FALLBACK_MODEL}")
                 model = FALLBACK_MODEL
-                pcm = synth(full_text, voice, model, key, style)
+                pcm = synth(full_text, voice, model, key, style, language=language)
             else:
                 raise
         write_wav(wav, pcm)
@@ -158,19 +170,19 @@ def generate(script, out_dir, voice=None, model=None, style=None, pause=3.0, for
         text = seg.get("tts_text") or seg["text"]
         wav = out_dir / f"{seg['id']}.wav"
         meta = out_dir / f"{seg['id']}.hash"
-        h = hashlib.sha256(f"{model}|{voice}|{style}|{text}".encode()).hexdigest()
+        h = hashlib.sha256(f"{model}|{voice}|{language}|{style}|{text}".encode()).hexdigest()
         if not force and wav.exists() and meta.exists() and meta.read_text() == h:
             print(f"[tts] {seg['id']}: cached")
             paths[seg["id"]] = wav
             continue
         print(f"[tts] {seg['id']}: generating ({len(text)} chars, voice={voice}, model={model})")
         try:
-            pcm = synth(text, voice, model, key, style)
+            pcm = synth(text, voice, model, key, style, language=language)
         except RuntimeError as e:
             if model != FALLBACK_MODEL and ("404" in str(e) or "voice" in str(e).lower()):
                 print(f"   model {model} failed ({e}), falling back to {FALLBACK_MODEL}")
                 model = FALLBACK_MODEL
-                pcm = synth(text, voice, model, key, style)
+                pcm = synth(text, voice, model, key, style, language=language)
             else:
                 raise
         write_wav(wav, pcm)

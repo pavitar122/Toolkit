@@ -184,7 +184,9 @@ pacing numbers live in `PACES` there, themes (colours + background patterns) in 
 - **Wrong English pronunciation**: add `tts_text` for that segment with phonetic spelling, `--force-tts`.
 - **Captions off**: check the `[align]` line. `engine=linear` = aligner missing (Setup step 2). Low confidence
   warning = the audio doesn't match the script (new TTS take). Word times are in `_work/timeline.json`.
-- **Accent not Indian enough**: set a stronger `"style"` in script.json (e.g. "...Hinglish, strong Indian accent...") and `--force-tts`.
+- **Accent not Indian enough** (English sentences drift American): the default style puts the Indian accent first and
+  the request sends `languageCode: "en-IN"`. If it still drifts, rerun `--force-tts` for a new take, or set a custom
+  `"style"` that leads with the accent. `"language_code": "hi-IN"` (or `""` for none) changes the locale.
 - **Pacing feels rushed / too slow**: `--pace calm`, or `"tempo": 0.97` in the script, or edit `PACES`.
 - **Hindi shows as boxes**: the `fonts/` folder must be next to `index.html` (the build copies it). Re-run build.
 - **Chrome not found**: install Chrome and set `HYPERFRAMES_BROWSER_PATH`, or render with `--docker`.
