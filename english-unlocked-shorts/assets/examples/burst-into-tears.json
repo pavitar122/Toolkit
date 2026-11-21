@@ -14,8 +14,8 @@
     {
       "id": "intro",
       "type": "intro",
-      "text": "आज सीखेंगे एक ऐसा phrase, जो आपकी English में emotions भर देगा। Phrase है — burst into tears. इसे बोलते हैं: बर्स्ट इन्टू टियर्स।",
-      "display": { "word": "burst into tears", "pron": "बर्स्ट इन्टू टियर्स" }
+      "text": "आज सीखेंगे एक ऐसा phrase, जो आपकी English में emotions भर देगा। Phrase है — burst into tears. ये तब use होता है, जब कोई अचानक, खुद को रोक ना पाए और रो पड़े।",
+      "display": { "word": "burst into tears", "when": "जब कोई <b>अचानक</b> रो पड़े", "tone": "Casual · Emotions" }
     },
     {
       "id": "literal",

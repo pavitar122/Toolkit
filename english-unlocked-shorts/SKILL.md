@@ -78,7 +78,7 @@ highlighted in examples (any verb ending: burst/bursts/bursting), and two phrase
 | id | type | what is spoken |
 |----|------|----------------|
 | hook | hook | `PHRASE - <one emotional Hindi line>!` |
-| intro | intro | "आज सीखेंगे एक ऐसा phrase ... Phrase है - X. इसे बोलते हैं: <उच्चारण>।" |
+| intro | intro | "आज सीखेंगे एक ऐसा phrase ... Phrase है - X. ये तब use होता है, जब <situation>।" - **no pronunciation line for phrases** (no "इसे बोलते हैं", no `pron`); say WHEN to use it instead (`display.when`, optional `display.tone` chip like "Casual · Emotions" / "Formal · Office") |
 | literal | literal | "शब्दशः देखो, तो ... यानी <funny literal meaning>? नहीं! असली मतलब है - <real meaning>।" |
 | usage | usage | the sentence pattern + its forms in quotes (`"bursts"`, past `"burst"`, `"bursting"`), prepositions it needs |
 | ex1-ex3 | example | same as words; if the phrase changes shape (get -> got acquainted), set `display.mark` |

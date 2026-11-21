@@ -34,7 +34,7 @@ Punctuation drives the pacing and captions:
 | type | display fields | spoken cue the card waits for |
 |------|----------------|-------------------------------|
 | hook | `title` (big letters, usually the WORD), `subtitle` (Hindi hook, `<b>` ok) | second spoken word |
-| intro | `word`, `pron` (Hindi pronunciation, e.g. "प्र-फाउन्ड") | the word (un-blur), `pron` |
+| intro | **word:** `word`, `pron` (Hindi pronunciation, e.g. "प्र-फाउन्ड"). **phrase:** `word`, `when` (situation it is used in, `<b>` ok, e.g. "जब कोई <b>अचानक</b> रो पड़े"), optional `tone` (chip, e.g. "Casual · Emotions"), optional `when_cue` (default "जब") - no `pron` for phrases | the word (un-blur), then `pron` (word) / `when_cue` (phrase) |
 | meaning | `pos` (e.g. "Adjective (विशेषण)"), `meaning_hi`, `meaning_en` (optional) | "मतलब" (English "means"/"meaning" also work) |
 | example | `label` ("Example 1"), `en` (word/phrase auto-highlighted), `hi`, optional `mark` (exact text to highlight, e.g. "got acquainted") | the word in the quote, then "मतलब"/"यानी" |
 | mistake | `wrong`, `wrong_word`, `right`, `right_word`, optional `right_cue` (spoken word that brings in the ✓ card, e.g. "सही"), `note` (`<b>` ok) | first word of `wrong`, "गलत", `right_cue`/`right_word`, first word of `note` |

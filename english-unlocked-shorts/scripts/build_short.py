@@ -536,7 +536,7 @@ def scene_html(i, seg, word, channel, phrase=False):
             f'<span class="L grad" style="font-size:{size}px">{esc(c)}</span>' for c in w) + "</span>" for w in tw)
         kicker = "आज का phrase" if phrase else "आज का शब्द"
         body = (f'<div class="hook-kicker">{kicker}</div>'
-                f'<div class="hook-title">{letters}</div>'
+                f'<div class="hook-title" style="column-gap:{round(size * .34)}px">{letters}</div>'
                 f'<div class="hook-line"></div>'
                 f'<div class="hook-sub">{rich(d.get("subtitle", ""))}</div>')
     elif t == "intro":
@@ -544,11 +544,17 @@ def scene_html(i, seg, word, channel, phrase=False):
         size = min(180, int(860 / (max(len(x) for x in (w.split() or [w])) * 0.62)))
         if len(w.split()) > 1:
             size = min(size, 128)
-        bars = "".join("<i></i>" for _ in range(13))
+        if phrase:  # phrases: no pronunciation line - show WHEN to use it (+ optional tone chip) instead
+            tone = f'<div class="when-tone">{esc(d["tone"])}</div>' if d.get("tone") else ""
+            extra = (f'<div class="when"><div class="when-tag">💡 कब बोलें</div>'
+                     f'<div class="when-txt">{rich(d.get("when", ""))}</div>{tone}</div>')
+        else:
+            bars = "".join("<i></i>" for _ in range(13))
+            extra = (f'<div class="bars">{bars}</div>'
+                     f'<div class="pron"><span class="spk">🔊</span> {esc(d.get("pron", ""))}</div>')
         body = (f'<div class="label k0">{"Phrase" if phrase else "Word"} of the day</div>'
                 f'<div class="glass word-card k1"><div class="word-big grad" style="font-size:{size}px">{esc(w)}</div>'
-                f'<div class="bars">{bars}</div>'
-                f'<div class="pron"><span class="spk">🔊</span> {esc(d.get("pron", ""))}</div></div>')
+                f'{extra}</div>')
     elif t == "meaning":
         en = f'<div class="meaning-en k3">{esc(d["meaning_en"])}</div>' if d.get("meaning_en") else ""
         body = (f'<div class="chip k0">{esc(d.get("pos", ""))}</div>'
@@ -607,7 +613,7 @@ def scene_html(i, seg, word, channel, phrase=False):
 IN = '{ y: 60, opacity: 0, scale: .94, duration: .5, ease: "back.out(1.6)" }'
 
 
-def scene_js(i, s, word, channel="English Unlocked"):
+def scene_js(i, s, word, channel="English Unlocked", phrase=False):
     """Scene animations, each keyed to the moment the narrator says the matching words."""
     seg, ss, se = s["seg"], s["scene_start"], s["scene_end"]
     d = seg.get("display", {})
@@ -629,12 +635,19 @@ def scene_js(i, s, word, channel="English Unlocked"):
         js.append(f'tl.to("{sid} .L", {{ y: -14, duration: .45, ease: "sine.inOut", stagger: .045, yoyo: true, repeat: 1 }}, {sub_t + .5:.3f});')
     elif t == "intro":
         reveal = cue(s, d.get("word", word), after=s["start"] + 1.0, fallback=a + 1.2)
-        pron = cue(s, d.get("pron", ""), after=reveal, fallback=reveal + 1.0)
         at(".k0", a)
         at(".k1", a + .15)
         js.append(f'tl.fromTo("{sid} .word-big", {{ filter: "blur(28px)", opacity: .25, scale: .9 }}, {{ filter: "blur(0px)", opacity: 1, scale: 1, duration: .45, ease: "power3.out" }}, {max(ss, reveal - .05):.3f});')
-        at(".pron", pron - .08, '{ y: 30, opacity: 0, duration: .4, ease: "power3.out" }')
-        for k in range(13):
+        if phrase:
+            w_t = cue(s, d.get("when_cue", "जब"), after=reveal, fallback=reveal + 1.0)
+            at(".when", w_t - .1, '{ y: 30, opacity: 0, duration: .4, ease: "power3.out" }')
+            if d.get("tone"):
+                at(".when-tone", w_t + .5, '{ scale: .6, opacity: 0, duration: .35, ease: "back.out(2)" }')
+            js.append(f'tl.to("{sid} .word-big", {{ scale: 1.04, duration: .5, ease: "sine.inOut", yoyo: true, repeat: 1 }}, {w_t + .2:.3f});')
+        else:
+            pron = cue(s, d.get("pron", ""), after=reveal, fallback=reveal + 1.0)
+            at(".pron", pron - .08, '{ y: 30, opacity: 0, duration: .4, ease: "power3.out" }')
+        for k in range(13 if not phrase else 0):
             js.append(f'tl.to("{sid} .bars i:nth-child({k + 1})", {{ scaleY: {0.35 + ((k * 37) % 65) / 100:.2f}, duration: .26, ease: "sine.inOut", yoyo: true, repeat: {max(3, int((se - pron) / .26))} }}, {pron + k * .025:.3f});')
     elif t == "meaning":
         m = (cue(s, "means", fallback=None) or cue(s, "meaning", fallback=None) or cue(s, "मतलब", fallback=None)
@@ -721,7 +734,7 @@ def compose(script, segs, total, chunks, theme, music_name, out_dir):
         s["seg"]["_sd"] = s["scene_end"] - s["scene_start"]
     phrase = is_phrase(script)
     scenes = "\n".join(scene_html(i, s["seg"], word, channel, phrase) for i, s in enumerate(segs))
-    tjs = "\n    ".join(scene_js(i, s, word, channel) for i, s in enumerate(segs))
+    tjs = "\n    ".join(scene_js(i, s, word, channel, phrase) for i, s in enumerate(segs))
     # HUD: after the word is revealed, the "WORD OF THE DAY" tag turns into the word itself
     intro = next((s for s in segs if s["seg"]["type"] == "intro"), None)
     reveal = cue(intro, word, after=intro["start"] + 1.0, fallback=intro["start"] + 1.5) if intro else 6.0
