@@ -331,10 +331,35 @@ FONT = r"C\:/Windows/Fonts/arialbd.ttf" if os.name == "nt" else "/usr/share/font
 
 
 def place(src, dst):
-    """Copy a Flow image into images/, painting out the Gemini sparkle mark (bottom-right) with delogo."""
+    """Copy a Flow image into images/, painting out the Gemini sparkle mark (bottom-right).
+
+    Flow places the 4-pointed Gemini sparkle centred at (0.906 * w, 0.833 * h), spanning
+    ~4.4% width × ~7.8% height.  When OpenCV + NumPy are available we build a tight 4-pointed
+    astroid mask around that exact centre and run TELEA inpainting (cleanest, no rectangular blur);
+    otherwise we fall back to ffmpeg delogo centred on the same coordinates.
+    """
+    try:
+        import cv2
+        import numpy as np
+        img = cv2.imread(src)
+        if img is not None:
+            h, w = img.shape[:2]
+            cx, cy = w * 0.906, h * 0.833
+            rx, ry = w * 0.023, h * 0.041
+            yy, xx = np.ogrid[:h, :w]
+            mask = ((np.abs((xx - cx) / rx) ** 0.65 + np.abs((yy - cy) / ry) ** 0.65) <= 1.0).astype(np.uint8) * 255
+            mask = cv2.dilate(mask, np.ones((5, 5), np.uint8), iterations=1)
+            out = cv2.inpaint(img, mask, 5, cv2.INPAINT_TELEA)
+            cv2.imwrite(dst, out, [cv2.IMWRITE_JPEG_QUALITY, 95])
+            return
+    except ImportError:
+        pass
     w, h = map(int, run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
                          "-of", "csv=p=0", src]).strip().split(",")[:2])
-    box = f"delogo=x={int(w * 0.906)}:y={int(h * 0.832)}:w={int(w * 0.046)}:h={int(h * 0.084)}"
+    bw, bh = int(w * 0.050), int(h * 0.088)
+    bx = max(0, int(w * 0.906) - bw // 2)
+    by = max(0, int(h * 0.833) - bh // 2)
+    box = f"delogo=x={bx}:y={by}:w={min(bw, w - bx)}:h={min(bh, h - by)}:show=0"
     ffmpeg("-i", src, "-vf", box, "-q:v", "2", dst)
 
 
@@ -407,10 +432,25 @@ def review_sheets(proj, order):
 
 
 def place_clip(src, dst):
-    """Copy a Flow video clip, painting out the small "Veo" mark (bottom-right) and dropping its audio."""
+    """Copy a Flow video clip, painting out the "Made with Veo" badge (bottom-right) and dropping its audio.
+
+    Veo clips carry a small badge anchored ~20 px from the bottom-right corner.  At typical 720p/1080p
+    export sizes (max dim < 2000 px) the badge is roughly 80–120 px wide × 36–48 px tall.  We use an
+    absolute-pixel box sized to cover the worst case with a 20 px safety pad on each side.
+      • < 2000 px (720p / 1080p): badge area ~ 160 × 80 px with 20 px safety pad
+      • ≥ 2000 px (2k / 4k):      badge area ~ 240 × 100 px with 24 px safety pad
+    """
     w, h = map(int, run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
                          "-of", "csv=p=0", src]).strip().split(",")[:2])
-    box = f"delogo=x={int(w * 0.962)}:y={int(h * 0.952)}:w={int(w * 0.034)}:h={int(h * 0.04)}"
+    if max(w, h) >= 2000:
+        bw, bh, margin_r, margin_b = 288, 120, 20, 20
+    else:
+        bw, bh, margin_r, margin_b = 180, 80, 16, 16
+    bx = max(0, w - margin_r - bw)
+    by = max(0, h - margin_b - bh)
+    bw = min(bw, w - bx)
+    bh = min(bh, h - by)
+    box = f"delogo=x={bx}:y={by}:w={bw}:h={bh}:show=0"
     ffmpeg("-i", src, "-vf", box, "-an", "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", dst)
 
 
@@ -1924,6 +1964,7 @@ def stage(proj, doc, tl, music):
         s = lambda name, at, vol: sfx.append({"src": put(os.path.join(d, name + ".wav"), f"sfx/{name}.wav"),
                                               "at": f(at), "vol": vol})
         tv = float(doc.get("transition_volume", 1.0))   # e.g. 0.6: transition sounds at 60 %
+        paper_sfx = doc.get("paper_sfx", True)         # "paper_sfx": false: silence paper / crackle sounds (page transitions, facts, title)
         for sc in tl["scenes"][1:]:
             tr = sc["trans"]
             at = sc["start"] - TRANS_SEC[tr]
@@ -1938,7 +1979,8 @@ def stage(proj, doc, tl, music):
             elif tr == "ink":
                 s("whoosh_soft", at - 0.05, 0.3 * tv)
             elif tr == "page":
-                s("paper", at - 0.05, 0.5 * tv)
+                if paper_sfx:
+                    s("paper", at - 0.05, 0.5 * tv)
         bells = doc.get("bells", True)          # "bells": false - no bell on chapter cards, facts and the title
         for c in tl["cards"]:          # the scroll unrolls, a temple bell rings, the title is typed
             s("scroll", c["start"] - 0.05, 0.55)
@@ -1948,7 +1990,8 @@ def stage(proj, doc, tl, music):
             if noir:                   # a low hit, no paper
                 s("boom", x["start"] - 0.02, 0.28)
             else:
-                s("paper", x["start"] - 0.05, 0.45)
+                if paper_sfx:
+                    s("paper", x["start"] - 0.05, 0.45)
                 if bells:
                     s("typebell", x["start"] + 0.3, 0.16)
         if doc.get("type_sound", False):        # off by default: the text types silently
@@ -1957,7 +2000,8 @@ def stage(proj, doc, tl, music):
         if noir:
             s("boom", tl["front"]["title"][0] + 0.2, 0.4)
         else:
-            s("paper", tl["front"]["title"][0], 0.5)
+            if paper_sfx:
+                s("paper", tl["front"]["title"][0], 0.5)
             if bells:
                 s("templebell", tl["front"]["title"][0] + 0.15, 0.4)
         if "sting" in tl["front"]:

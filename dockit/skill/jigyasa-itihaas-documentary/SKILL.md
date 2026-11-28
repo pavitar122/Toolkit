@@ -230,8 +230,10 @@ page, a CAPTCHA or any throttling message.
 
 **Phase 2: "assets ready"** (or the user says the assets are downloaded; the voice is already in from turn 3)
 1. `DK assets "<proj>"`: unzips what is in `_flow\`, matches every file by its scene id (`s07`, `s07_…`, `s07 (1)`;
-   clips `s07_clip`) → `images\<id>.jpg` (Flow's mark painted out; several for one id → candidates a, b … with
-   the newest as a) and `clips\<id>.mp4` (Veo mark painted out, audio dropped, `"clip"` set on the scene); writes the
+   clips `s07_clip`) → `images\<id>.jpg` (Gemini sparkle removed with a star-shaped inpaint mask centred on the mark,
+   with centred `delogo` fallback; several for one id → candidates a, b … with
+   the newest as a) and `clips\<id>.mp4` (Veo badge removed with a generous 180×80 px box at ≤1080p / 288×120 px at ≥2k,
+   audio dropped, `"clip"` set on the scene); writes the
    review sheets `_dk\flow\sheet_*.jpg`; prints the missing ids and the files no id matched.
 2. Files Flow named by its caption (no id): LOOK at `_dk\flow\unmatched_sheet.jpg` (numbered like the printed list)
    and assign each by meaning: `DK assets "<proj>" s07 "<file>"`.

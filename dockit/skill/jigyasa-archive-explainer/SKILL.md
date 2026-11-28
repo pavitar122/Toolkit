@@ -117,7 +117,7 @@ The project is saved in **the folder the user has open**; tell the user the path
 DK new "<proj>" --name <Topic_Latin> --brand jigyasa --skin archive --pace <fast|medium> --minutes <N> --title "<हिंदी शीर्षक>"
 ```
 Prints the targets: chapters, words of narration, images, words per scene for the pace. Then set `max_pause` and
-`voice.style` from **House voice** for that pace, and take ~10 % off the word target.
+`voice.style` from **House voice** for that pace, and add `"paper_sfx": false` from **House look**, and take ~10 % off the word target.
 
 ## Step 2 — Find the story, choose the hook, write the script
 1. **Research** the topic (true, checkable facts; note what is disputed).
@@ -277,6 +277,7 @@ The open folder has a `documentary.json` → change only what the request needs,
 | a chapter dropped | remove it, rewrite the hook if it promised that chapter, renumber the user's `Chapter_<N>` files to match, `tts` → `check` → `build` |
 | an image | its single prompt from `master_prompt.md` (the user runs it in Flow, file into `_flow\`) → `DK assets "<proj>" <id> "<file>"`, or `pick`, or copy from the footage folder → `build` |
 | quieter transitions | `"transition_volume"` (0.6 = 60 %) → `build` |
+| paper / crackling sounds on/off | `"paper_sfx": false` (off) or `"paper_sfx": true` (on) → `build` |
 
 ## Step 6 — Thumbnail, title, description (made to be clicked)
 Add to documentary.json, then `DK thumb "<proj>"` (→ `thumbnail_1..5.jpg`, sheet in `_dk\`) and `DK meta "<proj>"`

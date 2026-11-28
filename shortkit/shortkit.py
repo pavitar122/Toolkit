@@ -28,7 +28,7 @@ Options for build/analyze:  --logo <file>   --music <n | file | name in assets/m
 A folder holding short_<lang> sub-projects runs caps/build/verify for every language.
 Everything that changes per Short lives in <project>/short_config.py (see README.md).
 """
-import hashlib, importlib.util, json, math, os, re, shutil, subprocess, sys
+import hashlib, importlib.util, json, math, os, random, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -297,10 +297,39 @@ def resolve_asset(proj, value, kind):
         if own:
             return os.path.join(proj, own[0])
         if kind == "music" and taste_rank(proj):
-            return taste_rank(proj)[0][1]                  # the library track that fits the script's taste
+            ranked = taste_rank(proj)                      # [(score, path, track, folder)] best first
+            # rotate through all tracks before repeating: persist used list in _work/music_last.txt
+            last_p = os.path.join(work_dir(proj), "music_last.txt")
+            used_paths = set()
+            if os.path.exists(last_p):
+                used_paths = set(open(last_p, encoding="utf-8").read().splitlines())
+            candidates = [p for _, p, _, _ in ranked if p not in used_paths]
+            if not candidates:                            # all played: reset the rotation
+                used_paths = set()
+                candidates = [p for _, p, _, _ in ranked]
+            # pick randomly among top-scoring candidates (within 15% of best) for variety
+            best_score = ranked[0][0]
+            top = [p for sc, p, _, _ in ranked if sc >= best_score * 0.85 and p not in used_paths]
+            chosen = random.choice(top) if top else candidates[0]
+            used_paths.add(chosen)
+            open(last_p, "w", encoding="utf-8").write("\n".join(sorted(used_paths)))
+            return chosen
         files = library(kind)                              # audio/image files only (skips _previews etc.)
         if files:
-            return files[0]
+            # rotate through all library tracks before repeating
+            last_p = os.path.join(work_dir(proj), "music_last.txt") if kind == "music" else None
+            used_paths = set()
+            if last_p and os.path.exists(last_p):
+                used_paths = set(open(last_p, encoding="utf-8").read().splitlines())
+            candidates = [f for f in files if f not in used_paths]
+            if not candidates:                            # all played: reset
+                used_paths = set()
+                candidates = list(files)
+            chosen = random.choice(candidates)
+            if last_p:
+                used_paths.add(chosen)
+                open(last_p, "w", encoding="utf-8").write("\n".join(sorted(used_paths)))
+            return chosen
         sys.exit(f"no {kind} found in project or {os.path.join(KIT, 'assets', kind)}")
     meta = project_meta(proj)
     media = os.path.join(proj, meta["media"], value) if meta else os.path.join(proj, value)
