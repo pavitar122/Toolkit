@@ -6,12 +6,12 @@ description: >-
 
 # Jigyasa documentary: a story in the theme the user picks (Flow + hand-made AI Studio voice + Remotion)
 
-**DK** = `python "D:\Toolkit\dockit\dockit.py"` (run with no arguments for all commands; it prints Hindi in
+**DK** = `python "{KIT}\dockit.py"` (run with no arguments for all commands; it prints Hindi in
 UTF-8 on its own). Quote every path: project folders have spaces and Hindi.
-Read **both** guides before writing: [the story guide](D:\Toolkit\dockit\guides\itihaas_story_guide.md) (story,
+Read **both** guides before writing: [the story guide]({KIT}\guides\itihaas_story_guide.md) (story,
 hooks, pace, the scene elements: this skill's rules; each theme's look for each element is in **Themes** below) and
-[the channel script guide](D:\Toolkit\dockit\guides\jigyasa_script_guide.md) (Hindi writing rules, topic bank).
-Brand settings (name, intro, voice): `D:\Toolkit\dockit\brands\jigyasa.json`. Run `DK doctor` first.
+[the channel script guide]({KIT}\guides\jigyasa_script_guide.md) (Hindi writing rules, topic bank).
+Brand settings (name, intro, voice): `{KIT}\brands\jigyasa.json`. Run `DK doctor` first.
 A finished example: `D:\Jigyasa\Ancient India Itihaas\documentary.json` (fast pace, 1:51, no chapter cards).
 
 ## Themes (the user names one; everything else in this skill is the same for all four)
@@ -51,7 +51,7 @@ table (+ the archive row below) → `check` → `still` → `build`; no new voic
   a yellow marker + red pencil underline.
 
 ## Reference images (what each theme must look like)
-In `D:\Toolkit\dockit\skill\jigyasa-documentary\references\<theme>\` (`itihaas`, `noir`, `archive`,
+In `{KIT}\skill\jigyasa-documentary\references\<theme>\` (`itihaas`, `noir`, `archive`,
 `expedition`; also next to the installed SKILL.md):
 | file | shows |
 |---|---|
@@ -149,9 +149,9 @@ Skip a question the user already answered (e.g. "noir documentary on Kuldhara, 8
 The project is saved in **the folder the user has open**; tell the user the path before starting:
 - The open folder already has a `documentary.json` → it is that project: continue it, don't run `DK new`.
 - It is empty or holds only unrelated files → use it as it is.
-- It holds other projects, or it is `D:\Toolkit` itself → a sub-folder `<open folder>\<Topic_Latin>`
-  (in `D:\Toolkit`: `D:\Jigyasa\<Topic_Latin>`).
-- Never inside `D:\Toolkit\dockit` (the toolkit). If the user names another folder, use that one.
+- It holds other projects, or it is the Toolkit folder itself (`{KIT}\..`) → a sub-folder `<open folder>\<Topic_Latin>`
+  (in the Toolkit folder: `D:\Jigyasa\<Topic_Latin>`).
+- Never inside `{KIT}` (the toolkit). If the user names another folder, use that one.
 
 ## Step 1 — Project
 ```

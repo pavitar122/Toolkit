@@ -28,7 +28,8 @@ Installs `numpy torch torchaudio cactus-compute huggingface_hub`, Remotion **glo
 `install_skills.bat` first runs `fetch_music.py`, which downloads the missing music tracks (`assets/music/`,
 `brands/music/`; not in git) from incompetech.com, and removes the old per-theme skills
 (`jigyasa-itihaas-documentary`, `jigyasa-cinematic-noir`, `jigyasa-archive-explainer`, `jigyasa-expedition-journal`)
-that `jigyasa-documentary` replaced.
+that `jigyasa-documentary` replaced. The skill's paths are written as `{KIT}`; the installer fills in this folder's
+real path in the installed copies, so re-run it after moving the toolkit.
 
 ```powershell
 python dockit\dockit.py doctor

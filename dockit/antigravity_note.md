@@ -13,7 +13,7 @@ This skill is shared with Claude Code and must give the same video here: follow 
   voice comes from the user's own AI Studio recordings. dockit has no API code and no keys: don't add any.
 - **Don't open Google Flow or AI Studio in the browser.** You write `master_prompt.md` and `narration.md`; the user
   runs them. Only if the user explicitly asks you to drive Flow, follow the Flow section of
-  `D:\Toolkit\dockit\antigravity_flow_note.md` (one prompt at a time, stop at sign-in / CAPTCHA / throttling).
+  `{KIT}\antigravity_flow_note.md` (one prompt at a time, stop at sign-in / CAPTCHA / throttling).
 - **No extra stops.** The only stops are the skill's own: Step 0 answers, the story + hook OK, the narration hand-off
   (`narration.md` only) that waits for **voice ready**, and the master-prompt hand-off (written after `DK timing` has
   transcribed the voice) that waits for **assets ready**. Don't make an implementation plan or a task list for the
@@ -23,7 +23,7 @@ This skill is shared with Claude Code and must give the same video here: follow 
   loop, sleep, or check the project folder for the user's files.
 
 ### Commands (`run_command`, Windows PowerShell 5.1)
-- **DK** = `python "D:\Toolkit\dockit\dockit.py"`. dockit sets its own UTF-8 output, so Hindi prints correctly; no
+- **DK** = `python "{KIT}\dockit.py"`. dockit sets its own UTF-8 output, so Hindi prints correctly; no
   `PYTHONIOENCODING` needed.
 - Set `Cwd` to the project folder and put every path in double quotes: project folders have spaces, Hindi and `–`.
   One command per call, or chain them with `;`. `&&` and `||` fail in Windows PowerShell 5.1. Never use `cd /d`.
@@ -55,6 +55,6 @@ This skill is shared with Claude Code and must give the same video here: follow 
 | a shell command, "in the background" | `run_command` as above |
 | `references\…` paths | relative to this skill's folder (next to this SKILL.md) |
 
-- Never edit the installed copy of this skill: the source is `D:\Toolkit\dockit\skill\<name>\SKILL.md`. Re-install with
-  `D:\Toolkit\dockit\install_skills.bat`.
+- Never edit the installed copy of this skill: the source is `{KIT}\skill\<name>\SKILL.md`. Re-install with
+  `{KIT}\install_skills.bat`.
 - Google sign-in and CAPTCHAs are the user's: never type a password, never solve or bypass a CAPTCHA.
