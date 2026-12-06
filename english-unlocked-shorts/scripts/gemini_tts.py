@@ -46,7 +46,7 @@ DEFAULT_STYLE = (
 
 
 def load_env():
-    """Tiny .env loader (cwd, skill dir, home, toolkit)."""
+    """Tiny .env loader (cwd, skill dir, home)."""
     here = Path(__file__).resolve().parent.parent
     for p in (Path.cwd() / ".env", here / ".env", Path.home() / ".env"):
         if p.exists():
@@ -56,7 +56,7 @@ def load_env():
                     k, v = line.split("=", 1)
                     os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
     if not os.environ.get("GEMINI_API_KEY") and not os.environ.get("GOOGLE_API_KEY"):
-        for kp in (Path.cwd() / "gemini_key.txt", here / "gemini_key.txt", Path("D:/Toolkit/shortkit/gemini_key.txt")):
+        for kp in (Path.cwd() / "gemini_key.txt", here / "gemini_key.txt"):
             if kp.exists():
                 key = kp.read_text(encoding="utf-8").strip()
                 if key:

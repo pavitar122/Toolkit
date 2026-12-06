@@ -1,0 +1,460 @@
+{
+  "word": "burst into tears",
+  "kind": "phrase",
+  "channel": "English Unlocked",
+  "voice": "Bodi",
+  "light": "day",
+  "recipe": "escalate",
+  "town": {
+    "season": "autumn"
+  },
+  "thumbnail": {
+    "title": "BURST INTO TEARS",
+    "meaning": "अचानक रो पड़ना",
+    "question": "<b>BURST INTO TEARS</b> का सही मतलब?",
+    "mistake_title": "bursted या burst?",
+    "hook": "Ice cream गिरी!"
+  },
+  "segments": [
+    {
+      "id": "hook",
+      "type": "hook",
+      "text": "सबसे बड़ी ice cream... और तीन second में ज़मीन पर! Golu के आँसुओं का English phrase?",
+      "display": {
+        "title": "BURST INTO TEARS",
+        "subtitle": "Ice cream <b>गिरी</b>, और फिर..."
+      },
+      "cartoon": {
+        "place": "park",
+        "shot": "close",
+        "cast": [
+          {
+            "who": "kid",
+            "expr": "shock",
+            "react": [
+              {
+                "on": "ज़मीन",
+                "expr": "pained",
+                "fx": "tears",
+                "kick": true
+              },
+              {
+                "on": "phrase",
+                "shake": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1",
+      "type": "story",
+      "text": "गर्मी की दोपहर। Golu ने पूरे हफ़्ते पैसे बचाए, और आज ली — सबसे बड़ी chocolate ice cream!",
+      "display": {
+        "scene": "दोपहर · park"
+      },
+      "cartoon": {
+        "place": "park",
+        "shot": "wide",
+        "cast": [
+          {
+            "who": "girl",
+            "x": -0.8,
+            "mode": "sit",
+            "expr": "smile",
+            "prop": "book",
+            "react": [
+              {
+                "on": "chocolate",
+                "expr": "grin"
+              }
+            ]
+          },
+          {
+            "who": "kid",
+            "x": 0.6,
+            "expr": "smile",
+            "prop": "icecream",
+            "enter": "right",
+            "react": [
+              {
+                "on": "chocolate",
+                "expr": "grin",
+                "jump": true,
+                "cam": "low"
+              }
+            ]
+          }
+        ],
+        "set": [
+          {
+            "name": "bench",
+            "x": -0.8,
+            "z": -0.35
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "type": "story",
+      "text": "पहली lick... दूसरी lick... और तीसरी से पहले, Neha Didi ने पीछे से चिल्लाया — \"Boo!\"",
+      "display": {
+        "scene": "तीन lick बाद"
+      },
+      "cartoon": {
+        "place": "park",
+        "shot": "two",
+        "cast": [
+          {
+            "who": "kid",
+            "x": 0.6,
+            "expr": "smile",
+            "prop": "icecream",
+            "react": [
+              {
+                "on": "पहली",
+                "expr": "lick"
+              },
+              {
+                "on": "दूसरी",
+                "expr": "grin"
+              },
+              {
+                "on": "Boo",
+                "expr": "shock",
+                "jump": true,
+                "kick": true,
+                "cam": "close"
+              }
+            ]
+          },
+          {
+            "who": "girl",
+            "x": -1.5,
+            "expr": "grin",
+            "react": [
+              {
+                "on": "तीसरी",
+                "to": -0.8,
+                "dur": 0.8
+              },
+              {
+                "on": "Boo",
+                "expr": "laugh",
+                "wave": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "type": "story",
+      "text": "Ice cream हाथ से फिसली... सीधी ज़मीन पर! Golu ने एक second देखा, और फिर — ज़ोर से रो पड़ा!",
+      "cartoon": {
+        "place": "park",
+        "shot": "low",
+        "cast": [
+          {
+            "who": "girl",
+            "x": -0.6,
+            "expr": "laugh",
+            "react": [
+              {
+                "on": "ज़मीन",
+                "expr": "nervous"
+              }
+            ]
+          },
+          {
+            "who": "kid",
+            "x": 0.6,
+            "expr": "shock",
+            "prop": "icecream",
+            "react": [
+              {
+                "on": "फिसली",
+                "prop": "none",
+                "shake": true
+              },
+              {
+                "on": "देखा",
+                "expr": "dazed"
+              },
+              {
+                "on": "रो",
+                "expr": "pained",
+                "fx": "tears",
+                "jump": true,
+                "cam": "close"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "freeze",
+      "type": "freeze",
+      "text": "रुको! एक पल पहले हँसी, अगले पल आँसू। ऐसे अचानक रो पड़ने को कहते हैं — burst into tears. मतलब — अचानक, ज़ोर से रो पड़ना।",
+      "display": {
+        "word": "burst into tears",
+        "meaning_hi": "अचानक रो पड़ना",
+        "simple": "<b>एक पल</b> में रोना शुरू — धीरे-धीरे नहीं",
+        "en_meaning": "to suddenly start crying"
+      },
+      "cartoon": {
+        "replay": "s3",
+        "at": "रो",
+        "spot": "kid"
+      }
+    },
+    {
+      "id": "literal",
+      "type": "literal",
+      "text": "पर burst मतलब तो फटना होता है! असली मतलब — आँसू एक झटके में बाहर आ गए, जैसे गुब्बारा फटता है।",
+      "display": {
+        "label": "Burst?",
+        "literal": "burst = फटना",
+        "real": "आँसू <b>एक झटके</b> में बाहर",
+        "literal_cue": "फटना",
+        "real_cue": "असली"
+      },
+      "cartoon": {
+        "place": "library",
+        "shot": "two",
+        "cast": [
+          {
+            "who": "host",
+            "x": -0.55,
+            "expr": "neutral",
+            "prop": "book",
+            "react": [
+              {
+                "on": "फटना",
+                "expr": "dazed",
+                "cam": "over"
+              },
+              {
+                "on": "असली",
+                "expr": "relief_open",
+                "jump": true
+              }
+            ]
+          },
+          {
+            "who": "student",
+            "x": 0.6,
+            "expr": "smile",
+            "react": [
+              {
+                "on": "गुब्बारा",
+                "expr": "laugh"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ex1",
+      "type": "example",
+      "text": "Didi घबरा गई: \"Oh no, he burst into tears!\" — यानी वो अचानक रो पड़ा।",
+      "display": {
+        "label": "Example 1",
+        "en": "Oh no, he burst into tears!",
+        "hi": "वो अचानक रो पड़ा।"
+      },
+      "cartoon": {
+        "place": "park",
+        "shot": "two",
+        "cast": [
+          {
+            "who": "girl",
+            "x": -0.6,
+            "expr": "nervous",
+            "react": [
+              {
+                "on": "Oh",
+                "shake": true,
+                "cam": "medium"
+              }
+            ]
+          },
+          {
+            "who": "kid",
+            "x": 0.6,
+            "expr": "pained",
+            "react": [
+              {
+                "on": 0,
+                "fx": "tears"
+              },
+              {
+                "on": "यानी",
+                "jump": true,
+                "cam": "low"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ex2",
+      "type": "example",
+      "text": "Bus stop पर Didi ने अपनी ice cream Golu को दे दी... और अब, \"Didi burst into tears!\" यानी अब Didi अचानक रो पड़ी।",
+      "display": {
+        "label": "Example 2",
+        "en": "Didi burst into tears!",
+        "hi": "अब Didi अचानक रो पड़ी।"
+      },
+      "cartoon": {
+        "place": "busstop",
+        "shot": "over",
+        "cast": [
+          {
+            "who": "girl",
+            "x": -0.6,
+            "expr": "smile",
+            "prop": "icecream",
+            "react": [
+              {
+                "on": "दे",
+                "prop": "none",
+                "expr": "neutral"
+              },
+              {
+                "on": "burst",
+                "expr": "pained",
+                "fx": "tears",
+                "cam": "close"
+              }
+            ]
+          },
+          {
+            "who": "kid",
+            "x": 0.6,
+            "expr": "pained",
+            "react": [
+              {
+                "on": "Golu",
+                "prop": "icecream",
+                "expr": "grin",
+                "jump": true
+              },
+              {
+                "on": "यानी",
+                "expr": "shock",
+                "cam": "low"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "quiz",
+      "type": "quiz",
+      "text": "अब आपकी बारी! \"She ___ into tears.\" यहाँ क्या आएगा — A, bursted, या B, burst? सही जवाब — B, burst! क्योंकि burst की past form भी burst ही है।",
+      "tts_text": "अब आपकी बारी! \"She blank into tears.\" यहाँ क्या आएगा — A, bursted, या B, burst? सही जवाब — B, burst! क्योंकि burst की past form भी burst ही है।",
+      "display": {
+        "q": "\"She ___ into tears.\"",
+        "options": [
+          "bursted",
+          "burst"
+        ],
+        "answer": "B",
+        "why": "past में भी <b>burst</b> — <b>bursted</b> गलत है"
+      },
+      "cartoon": {
+        "place": "chai",
+        "shot": "quiz",
+        "cast": [
+          {
+            "who": "man",
+            "x": -0.5,
+            "expr": "neutral",
+            "prop": "cup",
+            "react": [
+              {
+                "on": "जवाब",
+                "expr": "grin"
+              }
+            ]
+          },
+          {
+            "who": "friend",
+            "x": 0.7,
+            "expr": "nervous",
+            "react": [
+              {
+                "on": "जवाब",
+                "expr": "laugh",
+                "jump": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "outro",
+      "type": "outro",
+      "text": "आख़िर में Mummy ने दोनों को नई ice cream दिला दी — और Golu ने सीख लिया, रोना काम आता है! अपना sentence comment में लिखो, और English Unlocked को subscribe करो!",
+      "display": {
+        "comment": "अपना <b>burst into tears</b> sentence लिखो!"
+      },
+      "cartoon": {
+        "place": "square",
+        "shot": "quiz",
+        "cast": [
+          {
+            "who": "woman",
+            "x": -0.9,
+            "expr": "smile",
+            "react": [
+              {
+                "on": "रोना",
+                "expr": "stern"
+              },
+              {
+                "on": "subscribe",
+                "expr": "laugh"
+              }
+            ]
+          },
+          {
+            "who": "kid",
+            "x": 0.05,
+            "expr": "grin",
+            "prop": "icecream",
+            "react": [
+              {
+                "on": "रोना",
+                "expr": "laugh",
+                "jump": true
+              }
+            ]
+          },
+          {
+            "who": "girl",
+            "x": 0.9,
+            "expr": "grin",
+            "prop": "icecream",
+            "react": [
+              {
+                "on": "subscribe",
+                "expr": "laugh",
+                "wave": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -35,6 +35,8 @@ gemini_key*
 *.onnx
 *.safetensors
 *.ckpt
+*.cact
+**/models/shruti/
 .cache/
 
 # Scratch / OS junk

@@ -20,11 +20,11 @@
 3. **Shot list**:
    - a new shot every 0.6–2 s, cut on word starts;
    - each shot matches the exact words spoken at that moment (object named → that object, action → that action, battle → battle);
-   - open on the strongest close-up; end on the most cinematic wide/silhouette shot;
+   - open on video clips (the first ~3.4 s only clip shots, a cut every 0.8-1.6 s), strongest moving close-up first; end on the most cinematic wide/silhouette shot;
    - don't reuse footage. Split one source shot in two only when nothing else fits, and say so;
    - stretch short sources with slow motion (minterpolate mci) when needed;
    - alternate zoom direction. Video 1.00↔1.06–1.10, photos 1.00→1.12–1.15;
-   - ~5 white flashes on key impact cuts;
+   - ~5 flash / punch cuts on key impacts; every other cut gets a Remotion transition (whip, zoom, spin, wipe, iris, blur, glitch), varied, never the same twice in a row;
    - plan the sections first: count the shots needed against the sources so the battles and the ending don't run out of footage.
 4. **Captions**: 2–3 words per chunk, max ~17 characters, break at punctuation; no orphan "AND"/"THE" (use BREAK_AT).
    KEY words (names, places, years, weapons, numbers) are always red.
@@ -36,11 +36,11 @@
 6. **CLIMAX**: the time of the climax / twist line, where the music's intense section should land.
 
 ## Hindi (and other non-English) narration
-1. `analyze` detects Hindi by itself (or force it with `--lang hi`). The draft config gets `STYLE_PRESET = "hindi_royal"`. Skipped stretches are re-transcribed
-   automatically: read the "recovered N words" lines and check those words.
+1. `analyze` detects Hindi by itself (or force it with `--lang hi`). The draft config gets `STYLE_PRESET = "hindi_royal"`. Word timing is MMS
+   only (no Whisper).
    **With a script** (`script_hindi.txt`, or an AI voiceover made from one) the captions are the script's words
    (`।` becomes `.`), so step 2 is only a check of the script itself; skip WORD_FIX unless a word is wrong there.
-2. Whisper's Hindi spelling is rough. Correct every word against the meaning of the sentence: matras (मालिष→मालिश,
+2. Without a script, Shruti's Hindi spelling (`_work\shruti_transcript.txt`) needs a check. Correct every word against the meaning of the sentence: matras (मालिष→मालिश,
    दषक→दशक), nukta (रोज→रोज़, ज़िम्मेदार), English loanwords (इस्टिंटिया→ईस्ट|इंडिया, रेस्ट्रौम→रेस्टोरेंट),
    numbers spoken as words (सत्रासो उन सध→1759, 18 सो→1800), names (साखे दीन महुमम्मद→साके दीन मोहम्मद), and grammar
    (हुए→हुआ, हैं→है). Use `WORD_FIX = {start_time: "word"}`, because the same wrong spelling often stands for different
@@ -56,7 +56,7 @@
 ## Style (fixed in shortkit.py; the look is chosen by STYLE_PRESET, see README)
 - 1080x1920, 30 fps, H.264 CRF 17 (high profile), AAC 192k 48 kHz. Length = voiceover + 1.3 s; fade to black over the last 0.7 s.
 - Ken Burns slow zoom on every shot, alternating in/out. Video overscan 1.045x hides black borders.
-- White flash = 0.18 s fade-in from white.
+- Transitions: 0.2-0.4 s, starting exactly on the cut (TRANSITIONS = "cut": hard cuts, white flash = 0.18 s fade-in from white).
 - Grade: contrast 1.07, saturation 1.1, gamma 0.98, light vignette (PI/5).
 - Progress bar across the top, filling over the full length: thin red `#E53935` 12 px (classic) or a saffron→red
   glow with a white head (royal looks).

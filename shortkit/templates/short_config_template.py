@@ -32,6 +32,8 @@ ENCODE = "fast"        # final encode: "fast" (default, looks the same) or "best
 
 # ---- hook title (first 3.4 s) ---------------------------------------------------------------
 TITLE = ("LINE ONE", "LINE TWO")   # line 2 is red (classic) or gold (royal presets)
+# HOOK_FX = "punch"               # default: title slams in over a dark top shade, hook cuts punch in; "plain" = old soft title
+# HOOK_SHADE = 0.62; HOOK_PUNCH = 0.12   # top shade darkness (0 = none) / extra zoom at each hook cut
 # SUBTITLE = "TOPIC  •  YEARS"    # small line under the title (Latin letters only); off in hindi_royal
 
 # ---- captions -------------------------------------------------------------------------------
@@ -48,7 +50,9 @@ CAPTION_Y = 1330
 # ---- shots ----------------------------------------------------------------------------------
 CLIMAX = 20.0          # narration time of the first battle / climax line
 
+# TRANSITIONS = "auto"            # default: a Remotion transition at every cut; "cut" = hard cuts; or a list to cycle
 # (end_time, source, src_start, src_len, zoom_from, zoom_to, flash)
+#  flash: True = flash / punch cut, or a transition name ("iris", "whip_up", "spin", "cut" ...) for this cut
 #  source = clip alias or photo alias from the inventory below. Shots are contiguous: each starts where the
 #  previous ended. src_len > shot length = speed-up, < = slow motion (minterpolate). Photos: src_start/src_len = 0.
 #  The last shot always runs to the end (voiceover + 1.3 s) and fades to black.

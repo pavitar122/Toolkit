@@ -10,22 +10,21 @@ Writes 4 vertical 1080x1920 JPGs into <project>/thumbnails/:
   4_card.jpg      study card: word, pronunciation, meaning, one example sentence (phrases: literal vs real)
 plus all.jpg (the four side by side, to compare). Text comes from the script's display fields; override any of it
 with an optional "thumbnail" object in script.json: {"title", "meaning", "question", "mistake_title", "tagline"}.
-Rendered with HyperFrames (same fonts as the video), so Hindi never shows as boxes.
+Rendered with Remotion (remotion/src/Thumbs.tsx, same fonts as the video), so Hindi never shows as boxes.
 """
 import html
 import json
 import re
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SKILL = HERE.parent
 sys.path.insert(0, str(HERE))
+import remotion_env  # noqa: E402
 import themes  # noqa: E402
 
-NPX = "npx.cmd" if sys.platform == "win32" else "npx"
 NAMES = ["1_word", "2_question", "3_mistake", "4_card"]
 
 
@@ -206,64 +205,31 @@ __PATTERN_CSS__
 """
 
 
-def page(d, theme):
-    font_css = (SKILL / "assets" / "template.html").read_text(encoding="utf-8")
-    font_css = "\n".join(l for l in font_css.splitlines() if l.startswith("@font-face"))
-    pat_css, _ = themes.pattern(theme)
-    clips = []
-    for i, body in enumerate(variants(d)):
-        clips.append(f'''  <div id="t{i}" class="clip t" data-start="{i}" data-duration="1" data-track-index="1">
-    <div class="pill"><div class="logo">{(d["channel"].strip()[:1] or "V").upper()}</div><div class="name">{esc(d["channel"])}</div></div>
+def pages(d):
+    """One page of markup per thumbnail (channel pill, the design, footer)."""
+    logo = (d["channel"].strip()[:1] or "V").upper()
+    return [f'''<div class="pill"><div class="logo">{logo}</div><div class="name">{esc(d["channel"])}</div></div>
     <div class="body">
       {body}
     </div>
-    <div class="foot">{esc(d["channel"])}</div>
-  </div>''')
-    n = len(clips)
-    return f'''<!doctype html>
-<html lang="hi"><head><meta charset="utf-8"><title>thumbnails</title>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;800&display=swap" rel="stylesheet">
-<style>
-{font_css}
-:root {{
-{themes.theme_vars(theme)}
-}}
-{CSS.replace("__PATTERN_CSS__", pat_css)}
-</style></head>
-<body>
-<div id="stage" data-composition-id="thumbs" data-start="0" data-width="1080" data-height="1920" data-fps="30" data-duration="{n}">
-  <div id="bg" class="clip" data-start="0" data-duration="{n}" data-track-index="0">
-    <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="pattern"></div><div class="vignette"></div>
-  </div>
-{chr(10).join(clips)}
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-  <script>
-    window.__timelines = window.__timelines || {{}};
-    const tl = gsap.timeline({{ paused: true }});
-    tl.set({{}}, {{}}, {n});
-    window.__timelines["thumbs"] = tl;
-  </script>
-</div>
-</body></html>'''
+    <div class="foot">{esc(d["channel"])}</div>''' for body in variants(d)]
 
 
 def make(script, theme, proj):
-    """Render the 4 thumbnails into <proj>/thumbnails/. Returns the list of JPG paths."""
+    """Render the 4 thumbnails into <proj>/thumbnails/ with Remotion (remotion/src/Thumbs.tsx). Returns the paths."""
     proj = Path(proj)
     wd = proj / "_work" / "thumbs"
     shutil.rmtree(wd, ignore_errors=True)                # Windows may keep a lock on it: reuse what is left
     wd.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(SKILL / "assets" / "fonts", wd / "fonts", dirs_exist_ok=True)
-    (wd / "hyperframes.json").write_text(json.dumps({"paths": {"blocks": "compositions", "assets": "assets"}}), encoding="utf-8")
-    (wd / "meta.json").write_text(json.dumps({"id": "thumbs", "name": "thumbs"}), encoding="utf-8")
-    d = data(script)
-    (wd / "index.html").write_text(page(d, theme), encoding="utf-8")
+    pat_css, _ = themes.pattern(theme, 1)
+    css = ":root {\n" + themes.theme_vars(theme) + "\n}\n" + CSS.replace("__PATTERN_CSS__", pat_css)
+    props = remotion_env.write_props(proj, "thumbs_props.json", dict(css=css, pages=pages(data(script))))
+    pngs = [wd / f"{n}.png" for n in NAMES]
     print(f"[thumbs] rendering {len(NAMES)} thumbnails ({theme}) ...", flush=True)
-    r = subprocess.run([NPX, "--yes", "hyperframes", "snapshot", "--at", "0.5,1.5,2.5,3.5"], cwd=wd,
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
-    pngs = re.findall(r"(\S+frame-\d+-at-[\d.]+s\.png)", r.stdout)[:4]
-    if len(pngs) < 4:
-        print(f"!! thumbnail snapshot failed:\n{r.stdout[-600:]}\n{r.stderr[-600:]}", file=sys.stderr)
+    ok = remotion_env.render(proj, [dict(kind="stills", comp="Thumbs", props=str(props),
+                                         stills=[[k, str(f)] for k, f in enumerate(pngs)])], check=False)
+    if not ok or not all(f.exists() for f in pngs):
+        print("!! thumbnail render failed (see above)", file=sys.stderr)
         return []
     out = proj / "thumbnails"
     out.mkdir(exist_ok=True)

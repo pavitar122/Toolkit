@@ -2,8 +2,10 @@
 """English Unlocked - English-word YouTube Short builder.
 
     python build_short.py music                          # list background tracks
+    python build_short.py scan   <folder>                # batch mode: the empty folders = Shorts to make
     python build_short.py build  word.json --music 3 [--theme neon] [--pace dynamic] [--render]
-    python build_short.py render profound                # (re)render an existing project
+    python build_short.py stills profound --at 0,3,22     # PNG frames to check before rendering
+    python build_short.py render profound                # (re)render an existing project (Remotion)
 
 Run it from the folder where the Short should be made: the project (and its MP4) is created in
 <current folder>/<word-slug>/ unless --out says otherwise.
@@ -12,13 +14,14 @@ Pipeline:
   Gemini TTS (1 request) -> trim -> forced alignment of the script to the voice (MMS, word level)
   -> pacing pass (fast Hindi talk, slow English examples, dramatic beats, dead air removed; every word time is
      carried through exactly) -> captions + scene cues from those times -> ducked music bed
-  -> HyperFrames index.html (1080x1920) -> lint -> render MP4.
+  -> Remotion composition (remotion/src/Short.tsx, 1080x1920): scene + caption markup and a GSAP timeline keyed to the
+     word times, written as props -> render MP4 with Remotion (globally installed, see scripts/remotion_env.py).
 """
 import argparse
 import hashlib
 import html
 import json
-import os
+import math
 import re
 import shutil
 import subprocess
@@ -31,14 +34,15 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 SKILL = HERE.parent
 sys.path.insert(0, str(HERE))
-import align  # noqa: E402
+import mmsalign  # noqa: E402  (own copy: MMS word timing + Shruti check)
 import gemini_tts  # noqa: E402
+import remotion_env  # noqa: E402
 import themes  # noqa: E402
 import thumbs  # noqa: E402
 from themes import THEMES  # noqa: E402
 
-NPX = "npx.cmd" if os.name == "nt" else "npx"
 RATE = 24000
+FPS = 30
 LEAD_IN = 0.25       # silence before the first word
 TAIL = 1.3           # after the last word (subscribe button keeps pulsing)
 END_P = ".!?।…"
@@ -81,6 +85,35 @@ def esc(s):
 def rich(s):
     """Escape text but keep <b>...</b> so display fields can emphasise words."""
     return esc(s).replace("&lt;b&gt;", "<b>").replace("&lt;/b&gt;", "</b>")
+
+
+class TL:
+    """GSAP timeline as data: Short.tsx replays these tweens on one paused gsap.timeline() and seeks it per frame.
+    Same calls as GSAP: tl.to(sel, vars, t), tl.from_(sel, vars, t), tl.fromTo(sel, from, to, t), tl.set(sel, vars, t)."""
+
+    def __init__(self):
+        self.items = []
+
+    def _add(self, m, sel, v, t, v2=None):
+        it = dict(m=m, s=sel, v=v, t=round(float(t), 3))
+        if v2 is not None:
+            it["v2"] = v2
+        self.items.append(it)
+
+    def to(self, sel, v, t):
+        self._add("to", sel, v, t)
+
+    def from_(self, sel, v, t):
+        self._add("from", sel, v, t)
+
+    def fromTo(self, sel, a, b, t):  # noqa: N802  (GSAP name)
+        self._add("fromTo", sel, a, t, b)
+
+    def set(self, sel, v, t):
+        self._add("set", sel, v, t)
+
+    def extend(self, items):
+        self.items += items
 
 
 def slug(s):
@@ -370,8 +403,8 @@ def pace(raw_wav, segs, script, mode, tempo_all, out_wav):
         return min(orig, prof["breath"]) if not reveal else prof["mid"]
 
     # phrase edges = where the sound really starts/stops (aligner word edges can sit inside a fading syllable)
-    db, hop = align.energy_db(pcm.astype(np.float32) / 32768.0, RATE)
-    voiced = align.voiced_mask(db)
+    db, hop = mmsalign.energy_db(pcm.astype(np.float32) / 32768.0, RATE)
+    voiced = mmsalign.voiced_mask(db)
     nf, dur = len(voiced), len(pcm) / RATE
 
     def is_v(t):
@@ -458,29 +491,30 @@ def build_caption_chunks(segs, max_words=4, max_chars=22):
     return chunks
 
 
-def captions_html_js(chunks):
-    h, js = [], []
+def captions_html(chunks, tl):
+    """Caption lines (markup) + their karaoke tweens: a line pops in on its first word, each word lights up while spoken."""
+    h = []
     for ci, ch in enumerate(chunks):
         words = "".join(f'<span class="w" id="c{ci}w{wi}">{esc(w["tok"])}</span>' for wi, w in enumerate(ch))
-        h.append(f'    <div class="cap" id="c{ci}">{words}</div>')
+        h.append(f'<div class="cap" id="c{ci}">{words}</div>')
         start = max(0.0, ch[0]["s"] - 0.06)
         nxt = chunks[ci + 1][0]["s"] - 0.06 if ci + 1 < len(chunks) else None
         end = ch[-1]["e"] + 0.35
         if nxt is not None and (nxt - ch[-1]["e"] < 0.8 or end > nxt):
             end = nxt - 0.005
-        js.append(f'tl.set("#c{ci}", {{ opacity: 1 }}, {start:.3f});')
-        js.append(f'tl.fromTo("#c{ci}", {{ y: 18, scale: .96 }}, {{ y: 0, scale: 1, duration: .14, ease: "power2.out" }}, {start:.3f});')
+        tl.set(f"#c{ci}", dict(opacity=1), start)
+        tl.fromTo(f"#c{ci}", dict(y=18, scale=.96), dict(y=0, scale=1, duration=.14, ease="power2.out"), start)
         for wi, w in enumerate(ch):
             a = w["s"]
             nx = ch[wi + 1]["s"] if wi + 1 < len(ch) else w["e"]
             off = max(a + 0.1, min(w["e"], nx))
-            js.append(f'tl.to("#c{ci}w{wi}", {{ color: "var(--accent)", opacity: 1, scale: 1.08, duration: .07, ease: "power2.out" }}, {a:.3f});')
-            js.append(f'tl.to("#c{ci}w{wi}", {{ color: "#ffffff", scale: 1, duration: .12 }}, {off:.3f});')
-        js.append(f'tl.set("#c{ci}", {{ opacity: 0 }}, {end:.3f});')
-    return "\n".join(h), "\n    ".join(js)
+            tl.to(f"#c{ci}w{wi}", dict(color="var(--accent)", opacity=1, scale=1.08, duration=.07, ease="power2.out"), a)
+            tl.to(f"#c{ci}w{wi}", dict(color="#ffffff", scale=1, duration=.12), off)
+        tl.set(f"#c{ci}", dict(opacity=0), end)
+    return "\n".join(h)
 
 
-# -------------------------------------------------------------------- HTML
+# ------------------------------------------------------------- scenes
 def hl(sentence, word, mark=None):
     """HTML-escape `sentence` and wrap the word / phrase (any ending: burst, bursts, bursting) in <mark>.
     `mark` = exact text to highlight when the phrase changes shape (got acquainted -> "got acquainted")."""
@@ -523,7 +557,7 @@ def cue_seq(s, phrase, fallback=None):
     return cue(s, phrase, fallback=fallback) if len(want) == 1 else fallback
 
 
-def scene_html(i, seg, word, channel, phrase=False):
+def scene_html(seg, word, channel, phrase=False):
     d = seg.get("display", {})
     t = seg["type"]
     if t == "hook":
@@ -606,49 +640,50 @@ def scene_html(i, seg, word, channel, phrase=False):
     else:  # generic
         body = (f'<div class="gen-title grad k0">{esc(d.get("title", ""))}</div>'
                 f'<div class="gen-body k1">{esc(d.get("body", ""))}</div>')
-    return (f'  <div id="s{i}" class="clip scene" data-start="{seg["_ss"]:.3f}" data-duration="{seg["_sd"]:.3f}" '
-            f'data-track-index="1"><div class="inner">{body}</div></div>')
+    return f'<div class="inner">{body}</div>'
 
 
-IN = '{ y: 60, opacity: 0, scale: .94, duration: .5, ease: "back.out(1.6)" }'
+IN = dict(y=60, opacity=0, scale=.94, duration=.5, ease="back.out(1.6)")
 
 
-def scene_js(i, s, word, channel="English Unlocked", phrase=False):
+def scene_tweens(i, s, word, tl, channel="English Unlocked", phrase=False):
     """Scene animations, each keyed to the moment the narrator says the matching words."""
     seg, ss, se = s["seg"], s["scene_start"], s["scene_end"]
     d = seg.get("display", {})
     t = seg["type"]
     sid = f"#s{i}"
     a = s["start"] - 0.08 if i else 0.0
-    js = []
 
     def at(sel, time, frm=IN):
-        js.append(f'tl.from("{sid} {sel}", {frm}, {max(ss, time):.3f});')
+        tl.from_(f"{sid} {sel}", dict(frm), max(ss, time))
 
     if t == "hook":
         # the word is on screen from frame 0 (first impression while swiping), then punches in letter by letter
-        js.append(f'tl.fromTo("{sid} .L", {{ scale: 1.3, y: -10 }}, {{ scale: 1, y: 0, duration: .38, ease: "back.out(2.2)", stagger: .035 }}, 0);')
+        tl.fromTo(f"{sid} .L", dict(scale=1.3, y=-10), dict(scale=1, y=0, duration=.38, ease="back.out(2.2)", stagger=.035), 0)
         sub_t = s["shown"][1]["s"] if len(s["shown"]) > 1 else a + .6
-        at(".hook-kicker", 0.15, '{ opacity: 0, y: -20, duration: .4 }')
-        at(".hook-line", sub_t - .15, '{ scaleX: 0, duration: .45, ease: "power3.out" }')
-        at(".hook-sub", sub_t - .05, '{ y: 40, opacity: 0, duration: .45, ease: "power3.out" }')
-        js.append(f'tl.to("{sid} .L", {{ y: -14, duration: .45, ease: "sine.inOut", stagger: .045, yoyo: true, repeat: 1 }}, {sub_t + .5:.3f});')
+        at(".hook-kicker", 0.15, dict(opacity=0, y=-20, duration=.4))
+        at(".hook-line", sub_t - .15, dict(scaleX=0, duration=.45, ease="power3.out"))
+        at(".hook-sub", sub_t - .05, dict(y=40, opacity=0, duration=.45, ease="power3.out"))
+        tl.to(f"{sid} .L", dict(y=-14, duration=.45, ease="sine.inOut", stagger=.045, yoyo=True, repeat=1), sub_t + .5)
     elif t == "intro":
         reveal = cue(s, d.get("word", word), after=s["start"] + 1.0, fallback=a + 1.2)
         at(".k0", a)
         at(".k1", a + .15)
-        js.append(f'tl.fromTo("{sid} .word-big", {{ filter: "blur(28px)", opacity: .25, scale: .9 }}, {{ filter: "blur(0px)", opacity: 1, scale: 1, duration: .45, ease: "power3.out" }}, {max(ss, reveal - .05):.3f});')
+        tl.fromTo(f"{sid} .word-big", dict(filter="blur(28px)", opacity=.25, scale=.9),
+                  dict(filter="blur(0px)", opacity=1, scale=1, duration=.45, ease="power3.out"), max(ss, reveal - .05))
         if phrase:
             w_t = cue(s, d.get("when_cue", "जब"), after=reveal, fallback=reveal + 1.0)
-            at(".when", w_t - .1, '{ y: 30, opacity: 0, duration: .4, ease: "power3.out" }')
+            at(".when", w_t - .1, dict(y=30, opacity=0, duration=.4, ease="power3.out"))
             if d.get("tone"):
-                at(".when-tone", w_t + .5, '{ scale: .6, opacity: 0, duration: .35, ease: "back.out(2)" }')
-            js.append(f'tl.to("{sid} .word-big", {{ scale: 1.04, duration: .5, ease: "sine.inOut", yoyo: true, repeat: 1 }}, {w_t + .2:.3f});')
+                at(".when-tone", w_t + .5, dict(scale=.6, opacity=0, duration=.35, ease="back.out(2)"))
+            tl.to(f"{sid} .word-big", dict(scale=1.04, duration=.5, ease="sine.inOut", yoyo=True, repeat=1), w_t + .2)
         else:
             pron = cue(s, d.get("pron", ""), after=reveal, fallback=reveal + 1.0)
-            at(".pron", pron - .08, '{ y: 30, opacity: 0, duration: .4, ease: "power3.out" }')
-        for k in range(13 if not phrase else 0):
-            js.append(f'tl.to("{sid} .bars i:nth-child({k + 1})", {{ scaleY: {0.35 + ((k * 37) % 65) / 100:.2f}, duration: .26, ease: "sine.inOut", yoyo: true, repeat: {max(3, int((se - pron) / .26))} }}, {pron + k * .025:.3f});')
+            at(".pron", pron - .08, dict(y=30, opacity=0, duration=.4, ease="power3.out"))
+            for k in range(13):
+                tl.to(f"{sid} .bars i:nth-child({k + 1})",
+                      dict(scaleY=round(0.35 + ((k * 37) % 65) / 100, 2), duration=.26, ease="sine.inOut", yoyo=True,
+                           repeat=max(3, int((se - pron) / .26))), pron + k * .025)
     elif t == "meaning":
         m = (cue(s, "means", fallback=None) or cue(s, "meaning", fallback=None) or cue(s, "मतलब", fallback=None)
              or cue(s, d.get("meaning_hi", ""), fallback=a + 1.5))
@@ -664,22 +699,26 @@ def scene_js(i, s, word, channel="English Unlocked", phrase=False):
               or cue(s, "यानी", after=qe - .05) or qe + .2)
         at(".k0", a)
         at(".k1", a + .1)
-        js.append(f'tl.fromTo("{sid} mark", {{ backgroundSize: "0% 100%" }}, {{ backgroundSize: "100% 100%", duration: .3, ease: "power2.out" }}, {max(ss, hit - .04):.3f});')
-        js.append(f'tl.fromTo("{sid} mark", {{ scale: 1 }}, {{ scale: 1.1, duration: .2, ease: "power2.out", yoyo: true, repeat: 1 }}, {max(ss, hit - .04):.3f});')
-        at(".ex-rule", hi - .2, '{ scaleX: 0, duration: .35, ease: "power2.out" }')
-        at(".k2", hi - .1, '{ y: 30, opacity: 0, duration: .4, ease: "power3.out" }')
+        tl.fromTo(f"{sid} mark", dict(backgroundSize="0% 100%"),
+                  dict(backgroundSize="100% 100%", duration=.3, ease="power2.out"), max(ss, hit - .04))
+        tl.fromTo(f"{sid} mark", dict(scale=1), dict(scale=1.1, duration=.2, ease="power2.out", yoyo=True, repeat=1),
+                  max(ss, hit - .04))
+        at(".ex-rule", hi - .2, dict(scaleX=0, duration=.35, ease="power2.out"))
+        at(".k2", hi - .1, dict(y=30, opacity=0, duration=.4, ease="power3.out"))
     elif t == "mistake":
         wrong_t = cue(s, d.get("wrong", ""), fallback=a + 1.2)
         galat = cue(s, "wrong", after=wrong_t, fallback=None) or cue(s, "गलत", after=wrong_t, fallback=None)
-        right_t = cue(s, d.get("right_cue") or d.get("right_word", ""), after=(galat or wrong_t) + .1, fallback=(galat or wrong_t) + 1.2)
+        right_t = cue(s, d.get("right_cue") or d.get("right_word", ""), after=(galat or wrong_t) + .1,
+                      fallback=(galat or wrong_t) + 1.2)
         note_t = cue(s, re.sub(r"<[^>]+>", "", d.get("note", "")), after=right_t + .1, fallback=right_t + 1.2)
         at(".k0", a)
         at(".k1", wrong_t - .1)
         if galat:
-            js.append(f'tl.fromTo("{sid} .mk.bad", {{ x: 0 }}, {{ x: 14, duration: .05, yoyo: true, repeat: 7, ease: "none" }}, {galat:.3f});')
-            js.append(f'tl.to("{sid} .mk.bad s", {{ color: "#ff4d63", duration: .2 }}, {galat:.3f});')
+            tl.fromTo(f"{sid} .mk.bad", dict(x=0), dict(x=14, duration=.05, yoyo=True, repeat=7, ease="none"), galat)
+            tl.to(f"{sid} .mk.bad s", dict(color="#ff4d63", duration=.2), galat)
         at(".k2", right_t - .12)
-        js.append(f'tl.fromTo("{sid} .mk.good b", {{ scale: 1 }}, {{ scale: 1.15, duration: .22, yoyo: true, repeat: 1, ease: "power2.out" }}, {right_t + .1:.3f});')
+        tl.fromTo(f"{sid} .mk.good b", dict(scale=1), dict(scale=1.15, duration=.22, yoyo=True, repeat=1, ease="power2.out"),
+                  right_t + .1)
         at(".k3", min(note_t, se - 1.0) - .1)
     elif t == "literal":
         lit = cue(s, d.get("literal_cue") or d.get("literal", ""), fallback=a + .6)
@@ -688,8 +727,8 @@ def scene_js(i, s, word, channel="English Unlocked", phrase=False):
                 or cue(s, d.get("real", ""), after=lit + .3) or lit + 2.0)
         at(".k0", a)
         at(".k1", lit - .1)
-        js.append(f'tl.to("{sid} .lit.no", {{ opacity: .45, scale: .96, duration: .3 }}, {real - .15:.3f});')
-        at(".k2", real - .1, '{ y: 50, opacity: 0, scale: .9, duration: .45, ease: "back.out(1.8)" }')
+        tl.to(f"{sid} .lit.no", dict(opacity=.45, scale=.96, duration=.3), real - .15)
+        at(".k2", real - .1, dict(y=50, opacity=0, scale=.9, duration=.45, ease="back.out(1.8)"))
         at(".k3", cue(s, re.sub(r"<[^>]+>", "", d.get("note", "")), after=real + .3, fallback=real + 1.5) - .1)
     elif t == "usage":
         at(".k0", a)
@@ -697,7 +736,7 @@ def scene_js(i, s, word, channel="English Unlocked", phrase=False):
         prev = a + .3
         for k, f in enumerate(d.get("forms", [])):
             tk = cue(s, f, after=prev + .05, fallback=prev + .5)
-            at(f".f{k}", tk - .08, '{ y: 20, opacity: 0, scale: .85, duration: .35, ease: "back.out(2)" }')
+            at(f".f{k}", tk - .08, dict(y=20, opacity=0, scale=.85, duration=.35, ease="back.out(2)"))
             prev = tk
         at(".k3", cue(s, re.sub(r"<[^>]+>", "", d.get("note", "")), after=prev + .2, fallback=prev + 1.0) - .1)
     elif t == "synonyms":
@@ -705,95 +744,122 @@ def scene_js(i, s, word, channel="English Unlocked", phrase=False):
         prev = a
         for k, it in enumerate(d.get("items", [])):
             tk = cue(s, it, after=prev + .05, fallback=prev + .6)
-            at(f".y{k}", tk - .08, '{ x: -80, opacity: 0, scale: .9, duration: .4, ease: "back.out(1.8)" }')
+            at(f".y{k}", tk - .08, dict(x=-80, opacity=0, scale=.9, duration=.4, ease="back.out(1.8)"))
             prev = tk
-        js.append(f'tl.to("{sid} .syn.star", {{ scale: 1.08, duration: .38, ease: "sine.inOut", yoyo: true, repeat: 3 }}, {prev + .4:.3f});')
+        tl.to(f"{sid} .syn.star", dict(scale=1.08, duration=.38, ease="sine.inOut", yoyo=True, repeat=3), prev + .4)
     elif t == "outro":
         brand = cue_seq(s, channel, fallback=cue(s, "subscribe", fallback=a + 1.0))
         sub = cue(s, "subscribe", fallback=brand + .6)
         at(".k0", a)
-        at(".k1", brand - .1, '{ scale: .6, opacity: 0, duration: .45, ease: "back.out(2)" }')
-        at(".k2", sub - .15, '{ y: 50, opacity: 0, scale: .8, duration: .45, ease: "back.out(2)" }')
-        js.append(f'tl.to("{sid} .sub-btn", {{ scale: 1.07, duration: .4, ease: "sine.inOut", yoyo: true, repeat: {max(3, int((se - sub) / .4))} }}, {sub + .4:.3f});')
-        js.append(f'tl.to("{sid} .bell", {{ rotation: 18, duration: .1, ease: "sine.inOut", yoyo: true, repeat: 11 }}, {sub + .3:.3f});')
+        at(".k1", brand - .1, dict(scale=.6, opacity=0, duration=.45, ease="back.out(2)"))
+        at(".k2", sub - .15, dict(y=50, opacity=0, scale=.8, duration=.45, ease="back.out(2)"))
+        tl.to(f"{sid} .sub-btn", dict(scale=1.07, duration=.4, ease="sine.inOut", yoyo=True,
+                                      repeat=max(3, int((se - sub) / .4))), sub + .4)
+        tl.to(f"{sid} .bell", dict(rotation=18, duration=.1, ease="sine.inOut", yoyo=True, repeat=11), sub + .3)
     else:
         at(".k0", a)
         at(".k1", a + .5)
-    if i + 1 < 10 ** 6 and t != "outro":
-        js.append(f'tl.to("{sid} .inner", {{ opacity: 0, y: -36, scale: .98, duration: .22, ease: "power2.in" }}, {max(ss + .6, se - .22):.3f});')
-    return "\n    ".join(js)
+    if t != "outro":
+        tl.to(f"{sid} .inner", dict(opacity=0, y=-36, scale=.98, duration=.22, ease="power2.in"), max(ss + .6, se - .22))
 
 
 def compose(script, segs, total, chunks, theme, music_name, out_dir):
+    """Props for the Remotion composition (remotion/src/Short.tsx): markup, CSS and the whole timeline."""
     word = script["word"]
     channel = script.get("channel", "English Unlocked")
-    logo = (channel.strip()[:1] or "V").upper()
-    tpl = (SKILL / "assets" / "template.html").read_text(encoding="utf-8")
-    for s in segs:
-        s["seg"]["_ss"] = s["scene_start"]
-        s["seg"]["_sd"] = s["scene_end"] - s["scene_start"]
     phrase = is_phrase(script)
-    scenes = "\n".join(scene_html(i, s["seg"], word, channel, phrase) for i, s in enumerate(segs))
-    tjs = "\n    ".join(scene_js(i, s, word, channel, phrase) for i, s in enumerate(segs))
+    D = total
+    tl = TL()
+    # ambient motion (finite, seekable)
+    tl.to("#bg .b1", dict(x=260, y=160, duration=7, ease="sine.inOut", yoyo=True, repeat=math.ceil(D / 7)), 0)
+    tl.to("#bg .b2", dict(x=-240, y=-200, duration=8, ease="sine.inOut", yoyo=True, repeat=math.ceil(D / 8)), 0)
+    tl.to("#bg .b3", dict(x=300, y=-120, duration=9, ease="sine.inOut", yoyo=True, repeat=math.ceil(D / 9)), 0)
+    pat_css, pat_tweens = themes.pattern(theme, D)
+    tl.extend(pat_tweens)
+    tl.fromTo("#progress", dict(scaleX=0), dict(scaleX=1, duration=D, ease="none"), 0)
+    tl.from_("#pill", dict(y=-40, opacity=0, duration=.5, ease="back.out(1.7)"), .05)
+    tl.from_("#wotd", dict(opacity=0, duration=.5), .3)
+    for i, s in enumerate(segs):
+        scene_tweens(i, s, word, tl, channel, phrase)
     # HUD: after the word is revealed, the "WORD OF THE DAY" tag turns into the word itself
     intro = next((s for s in segs if s["seg"]["type"] == "intro"), None)
     reveal = cue(intro, word, after=intro["start"] + 1.0, fallback=intro["start"] + 1.5) if intro else 6.0
-    tjs += (f'\n    tl.to("#wotd", {{ opacity: 0, y: -16, duration: .25 }}, {reveal + .3:.3f});'
-            f'\n    tl.fromTo("#wordtag", {{ opacity: 0, y: 16 }}, {{ opacity: 1, y: 0, duration: .3, ease: "back.out(2)" }}, {reveal + .45:.3f});')
-    cap_html, cap_js = captions_html_js(chunks)
-    vars_css = themes.theme_vars(theme)
-    pat_css, pat_js = themes.pattern(theme)
-    music_tag = ""
-    if music_name:
-        music_tag = (f'  <audio id="music" data-start="0" data-duration="{total:.3f}" data-track-index="5" '
-                     f'data-volume="1" src="{music_name}"></audio>')
-    html_out = (tpl.replace("__TITLE__", esc(word.upper() + " | " + channel))
-                .replace("__THEME_VARS__", vars_css)
-                .replace("__DURATION__", f"{total:.3f}")
-                .replace("__SCENES__", scenes)
-                .replace("__CHANNEL__", esc(channel))
-                .replace("__LOGO__", esc(logo))
-                .replace("__PATTERN_CSS__", pat_css)
-                .replace("__PATTERN_JS__", "    " + pat_js if pat_js else "")
-                .replace("__WOTD__", "PHRASE OF THE DAY" if phrase else "WORD OF THE DAY")
-                .replace("__WORD__", esc(word.lower()))
-                .replace("__CAPTIONS__", cap_html)
-                .replace("__MUSIC_TAG__", music_tag)
-                .replace("__TIMELINE__", "    " + tjs + "\n    " + cap_js))
-    (out_dir / "index.html").write_text(html_out, encoding="utf-8")
+    tl.to("#wotd", dict(opacity=0, y=-16, duration=.25), reveal + .3)
+    tl.fromTo("#wordtag", dict(opacity=0, y=16), dict(opacity=1, y=0, duration=.3, ease="back.out(2)"), reveal + .45)
+    captions = captions_html(chunks, tl)
+    css = ((SKILL / "assets" / "short.css").read_text(encoding="utf-8")
+           .replace("__THEME_VARS__", themes.theme_vars(theme))
+           .replace("__PATTERN_CSS__", pat_css))
+    props = dict(
+        fps=FPS, duration=round(total, 3), css=css,
+        scenes=[dict(start=round(s["scene_start"], 3), end=round(s["scene_end"], 3),
+                     html=scene_html(s["seg"], word, channel, phrase)) for s in segs],
+        captions=captions,
+        hud=dict(logo=(channel.strip()[:1] or "V").upper(), channel=channel,
+                 wotd="PHRASE OF THE DAY" if phrase else "WORD OF THE DAY", word=word.lower()),
+        tweens=tl.items, narration="narration.wav", music=music_name)
+    return remotion_env.write_props(out_dir, "short_props.json", props)
 
 
 # --------------------------------------------------------------------- main
-def init_project(proj):
-    """Minimal HyperFrames project (no network, works on a folder that already has files)."""
-    proj.mkdir(parents=True, exist_ok=True)
-    if not (proj / "hyperframes.json").exists():
-        (proj / "hyperframes.json").write_text(json.dumps({
-            "$schema": "https://hyperframes.heygen.com/schema/hyperframes.json",
-            "paths": {"blocks": "compositions", "components": "compositions/components", "assets": "assets"},
-            "media": {"autoProxy": True}}, indent=2), encoding="utf-8")
-    if not (proj / "meta.json").exists():
-        (proj / "meta.json").write_text(json.dumps({"id": proj.name, "name": proj.name}, indent=2), encoding="utf-8")
-
-
 def render(proj, quality="high", name=None):
+    """Render <proj>/<proj>.mp4 with Remotion from the props the last build wrote."""
+    props = proj / "_work" / "remotion" / "short_props.json"
+    if not props.exists():
+        sys.exit(f"{proj} has not been built yet (no _work/remotion/short_props.json): run build first.")
+    music = json.loads(props.read_text(encoding="utf-8")).get("music")
+    pub = remotion_env.public_dir(proj, [proj / "narration.wav"] + ([proj / music] if music else []))
     out = proj / (name or f"{proj.name}.mp4")
-    run([NPX, "--yes", "hyperframes", "lint"], check=False, cwd=proj)
-    run([NPX, "--yes", "hyperframes", "render", "--quality", quality, "--fps", 30, "--output", out.name], cwd=proj)
+    remotion_env.render(proj, [dict(kind="video", comp="Short", props=str(props), out=str(out),
+                                    crf=remotion_env.CRF[quality])], pub)
     print(f"\nDone -> {out}")
 
 
+def stills(proj, times, out_dir):
+    """PNG frames of the built project at `times` (seconds) -> list of paths (for checking / the theme gallery)."""
+    props = proj / "_work" / "remotion" / "short_props.json"
+    music = json.loads(props.read_text(encoding="utf-8")).get("music")
+    pub = remotion_env.public_dir(proj, [proj / "narration.wav"] + ([proj / music] if music else []))
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    files = [out_dir / f"frame_{t:06.2f}s.png" for t in times]
+    remotion_env.render(proj, [dict(kind="stills", comp="Short", props=str(props),
+                                    stills=[[round(t * FPS), str(f)] for t, f in zip(times, files)])], pub)
+    return files
+
+
 def cached_alignment(raw, tokens, work, a):
-    key = hashlib.sha256(raw.read_bytes() + "\n".join(tokens).encode() + a.align.encode()).hexdigest()
+    """Every script token timed in the raw TTS voice by the MMS aligner (cached in _work/alignment.json).
+    When the voice does not read the script, Shruti writes what it really says (_work/shruti_transcript.txt)."""
+    def key_of(tag):
+        return hashlib.sha256(raw.read_bytes() + "\n".join(tokens).encode() + tag).hexdigest()
+    key = key_of(b"mms")
     cache = work / "alignment.json"
     if cache.exists():
         c = json.loads(cache.read_text(encoding="utf-8"))
-        if c.get("key") == key:
-            print(f"[align] cached ({c['engine']})")
-            return c["words"], c["engine"]
-    words, eng = align.align_tokens(raw, tokens, a.align, a.whisper_model, a.language)
-    cache.write_text(json.dumps(dict(key=key, engine=eng, words=words), ensure_ascii=False), encoding="utf-8")
-    return words, eng
+        if c.get("engine") == "mms" and c.get("key") in (key, key_of(b"auto"), key_of(b"mms")):   # older caches too
+            print("[align] cached (mms)")
+            return c["words"], "mms"
+    try:
+        r = mmsalign.time_script(raw, tokens)
+    except RuntimeError as e:
+        sys.exit(f"[align] {e}")
+    print(f"[align] MMS: {len(tokens)} words timed (confidence {r['conf']:.0%})")
+    for t, sent, c in r["weak"]:
+        print(f"!! {t:.1f}s (confidence {c:.0%}): the voice may not say \"{sent}\"", file=sys.stderr)
+    if not r["ok"]:
+        print(f"!! the voice does not read the script (confidence {r['conf']:.0%}). TTS may have read the style aloud or "
+              f"skipped/added words: listen to {raw.name} and rerun with --force-tts.", file=sys.stderr)
+        try:
+            heard = mmsalign.transcribe(raw, "hi", log=lambda m: print(m, flush=True))
+            (work / "shruti_transcript.txt").write_text(heard + "\n", encoding="utf-8")
+            print(f"!! Shruti hears: {heard[:400]}{' ...' if len(heard) > 400 else ''}\n"
+                  f"   (all of it: {work / 'shruti_transcript.txt'})", file=sys.stderr)
+        except Exception as e:  # noqa: BLE001
+            print(f"   (Shruti could not say what the voice reads: {e})", file=sys.stderr)
+    words = [list(w) for w in r["words"]]
+    cache.write_text(json.dumps(dict(key=key, engine="mms", words=words), ensure_ascii=False), encoding="utf-8")
+    return words, "mms"
 
 
 def build(a):
@@ -802,10 +868,20 @@ def build(a):
     script_path = Path(a.script)
     script = json.loads(script_path.read_text(encoding="utf-8"))
     word = script["word"]
-    proj = Path(a.out or slug(word)).resolve()   # relative to the folder the skill is run from
-    init_project(proj)
+    if a.out:
+        proj = Path(a.out).resolve()
+    elif slug(folder_word(script_path.resolve().parent.name)) == slug(word):
+        proj = script_path.resolve().parent          # batch mode: script.json sits in the folder named for the word
+    else:
+        proj = Path(slug(word)).resolve()            # relative to the folder the skill is run from
+    proj.mkdir(parents=True, exist_ok=True)
     work = proj / "_work"  # scratch files live inside the project folder
     work.mkdir(parents=True, exist_ok=True)
+
+    if a.theme == "auto":
+        a.theme = auto_theme(proj)
+    if (a.music or "").lower() == "auto":
+        a.music = auto_music(proj)
 
     raw = raw_narration(script, a, work)
     tts_tokens, segs = script_tokens(script, word)
@@ -814,9 +890,8 @@ def build(a):
     mode = a.pace or script.get("pace", "dynamic")
     total, n_runs = pace(raw, segs, script, mode, float(script.get("tempo", 1.0)), proj / "narration.wav")
     segs = timings(segs, total)
-    shutil.copytree(SKILL / "assets" / "fonts", proj / "fonts", dirs_exist_ok=True)
 
-    raw_len = align.load_wav(raw).shape[0] / align.SR
+    raw_len = mmsalign.load_wav(raw).shape[0] / mmsalign.SR
     print(f"\nNarration: raw TTS {raw_len:.1f}s -> paced '{mode}' {total:.1f}s video ({n_runs} phrases, aligner: {engine})")
     if total < 70 or total > 110:
         print("!! Length is outside the ~1:30 target - add/remove an example or trim text (see SKILL.md > Length).")
@@ -830,12 +905,155 @@ def build(a):
               words=[[w["tok"], w["s"], w["e"]] for w in s["shown"]]) for s in segs],
         ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"Word timings: {work / 'timeline.json'}")
-    (work / "build.json").write_text(json.dumps({"theme": a.theme, "script": str(script_path.resolve())}), encoding="utf-8")
+    music_rel = "none"
+    if music_file:
+        try:
+            music_rel = str(Path(music_file).resolve().relative_to(SKILL / "assets" / "music")).replace("\\", "/")
+        except ValueError:
+            music_rel = str(music_file)
+    (work / "build.json").write_text(json.dumps({"theme": a.theme, "music": music_rel, "pace": mode,
+                                                 "script": str(script_path.resolve())}, ensure_ascii=False),
+                                     encoding="utf-8")
     if not a.no_thumbs:
         thumbs.make(script, a.theme, proj)
-    print(f"\nProject ready: {proj}\n  preview: cd {proj} && npx hyperframes preview")
+    print(f"\nProject ready: {proj}\n  render: python \"{Path(__file__).resolve()}\" render \"{proj}\"")
     if a.render:
         render(proj, a.quality)
+
+
+# ------------------------------------------------------------------ batch mode (scan + automatic picks)
+JUNK = {"desktop.ini", "thumbs.db", ".ds_store"}      # files Windows / macOS drop into a folder: it still counts as empty
+NOT_WORDS = {"node_modules", "thumbnails", "stills", "images", "audio", "music", "output", "out", "assets", "_work"}
+
+
+def folder_word(name):
+    """The word / phrase a folder is named for: "02. Break_the_ice" -> "Break the ice"."""
+    name = re.sub(r"^\d+(?:\s*[.)_-]\s*|\s+)", "", name).replace("_", " ")
+    return re.sub(r"\s+", " ", name).strip()
+
+
+def read_json(p):
+    try:
+        d = json.loads(Path(p).read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def is_eu_script(s):
+    """An English Unlocked script.json of this skill (not a cartoon-3d-short one)."""
+    segs = s.get("segments")
+    return bool(s.get("word")) and isinstance(segs, list) and \
+        not any(isinstance(x, dict) and x.get("cartoon") for x in segs)
+
+
+def has_video(d):
+    return any(x.suffix.lower() == ".mp4" for x in d.iterdir() if x.is_file())
+
+
+def earlier_builds(proj=None, around=()):
+    """build.json of Shorts already built near `proj` (its folder's siblings and cousins), newest first."""
+    bases = set(around)
+    if proj is not None:
+        bases |= {proj.parent, proj.parent.parent}
+    found = set()
+    for base in bases:
+        for pat in ("*/_work/build.json", "*/*/_work/build.json"):
+            found |= set(Path(base).glob(pat))
+    out = []
+    for p in found:
+        d = p.parent.parent
+        if proj is not None and d.resolve() == proj.resolve():
+            continue
+        info = read_json(p)
+        if info:
+            out.append((p.stat().st_mtime, d, info))
+    return [(d, info) for _, d, info in sorted(out, key=lambda x: x[0], reverse=True)]
+
+
+def pick_least_used(options, used):
+    """The option used least by earlier Shorts; ties -> the one used longest ago (never used first), then list order."""
+    def key(o):
+        n = used.count(o)
+        last = used.index(o) if o in used else len(used) + 1        # used = newest first
+        return (n, -last, options.index(o))
+    return min(options, key=key)
+
+
+def auto_music(proj):
+    d = SKILL / "assets" / "music"
+    tracks = [str(p.relative_to(d)).replace("\\", "/") for p in find_music_tracks()]
+    if not tracks:
+        return "none"
+    used = [info.get("music") for _, info in earlier_builds(proj)]
+    pick = pick_least_used(tracks, used)
+    print(f"[auto] music: {pick}")
+    return pick
+
+
+def auto_theme(proj):
+    used = [info.get("theme") for _, info in earlier_builds(proj)]
+    pick = pick_least_used(list(THEMES), used)
+    print(f"[auto] theme: {pick}")
+    return pick
+
+
+def scan(a):
+    """Read-only. Lists the empty folders under a folder (each one is a Short to make), the Shorts that were started
+    but have no video yet, and what earlier Shorts used. Only the folder itself and folders that hold nothing but
+    folders (a "Words/" or "Phrases/" group) are searched, so the insides of a finished Short are never picked up."""
+    root = Path(a.folder).resolve()
+    if not root.is_dir():
+        sys.exit(f"Not a folder: {root}")
+    new, resume, skipped = [], [], []
+
+    def walk(d):
+        try:
+            items = sorted((x for x in d.iterdir() if x.name.lower() not in JUNK), key=lambda x: x.name.lower())
+        except OSError as e:
+            skipped.append((d, f"cannot be read ({e.strerror})"))
+            return
+        if d != root:
+            if not items:
+                w = folder_word(d.name)
+                if re.match(r"new folder\b", d.name, re.I):
+                    skipped.append((d, "still has the default name: rename it to a word or phrase"))
+                elif not re.search(r"[A-Za-z]", w):
+                    skipped.append((d, "the name is not an English word or phrase"))
+                else:
+                    new.append(d)
+                return
+            if any(x.is_file() for x in items):
+                if (d / "script.json").is_file() and not has_video(d) and is_eu_script(read_json(d / "script.json")):
+                    resume.append(d)
+                return
+        for x in items:
+            if x.is_dir() and not x.is_symlink() and x.name[:1] not in "._$" and x.name.lower() not in NOT_WORDS:
+                walk(x)
+
+    walk(root)
+    print(f"Folder: {root}")
+    print(f"\nTO MAKE ({len(new)} empty folders):")
+    for d in new:
+        w = folder_word(d.name)
+        print(f"  {w}  [{'phrase' if len(w.split()) > 1 else 'word'}]  -> {d}")
+    print(f"\nUNFINISHED ({len(resume)}: script.json but no video yet, continue these):")
+    for d in resume:
+        built = (d / "_work" / "remotion" / "short_props.json").exists()
+        print(f"  {read_json(d / 'script.json').get('word', d.name)}  [{'built, render it' if built else 'build + render'}]  -> {d}")
+    if skipped:
+        print(f"\nSKIPPED ({len(skipped)}):")
+        for d, why in skipped:
+            print(f"  {d}: {why}")
+    if not new and not resume:
+        print("\nNothing to make: create one empty folder per word or phrase, named for it.")
+    done = earlier_builds(around=(root, root.parent))
+    if done:
+        print("\nEARLIER SHORTS (newest first; `--music auto --theme auto` picks the least used):")
+        for d, info in done[:12]:
+            s = read_json(info.get("script", ""))
+            print(f"  {s.get('word', d.name)}: theme {info.get('theme', '?')} | music {info.get('music', '?')}"
+                  f"{'' if has_video(d) else ' | no video yet'}")
 
 
 def list_themes():
@@ -851,21 +1069,22 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("music")
     sub.add_parser("themes")
+    sc = sub.add_parser("scan", help="batch mode: list the empty folders (one Short each) under a folder")
+    sc.add_argument("folder", nargs="?", default=".")
     b = sub.add_parser("build")
     b.add_argument("script")
     b.add_argument("--out")
-    b.add_argument("--music", help="file name in assets/music, a number from `music`, a path, or 'none'")
+    b.add_argument("--music", help="file name in assets/music, a number from `music`, a path, 'none', or 'auto' "
+                                   "(the track used least by the Shorts next to this one)")
     b.add_argument("--music-volume", type=float, default=0.12)
-    b.add_argument("--theme", choices=list(THEMES), default="neon")
+    b.add_argument("--theme", choices=list(THEMES) + ["auto"], default="neon",
+                   help="'auto' = the theme used least by the Shorts next to this one")
     b.add_argument("--pace", choices=list(PACES), help="dynamic (default), calm, flat")
     b.add_argument("--voice")
     b.add_argument("--tts-model")
     b.add_argument("--api-pause", type=float, default=3.0)
     b.add_argument("--force-tts", action="store_true")
     b.add_argument("--split-tts", action="store_true", help="one TTS request per segment (default: 1 request)")
-    b.add_argument("--align", default="auto", choices=["auto", "mms", "whisper", "linear"])
-    b.add_argument("--whisper-model", default="small", help="only for --align whisper fallback")
-    b.add_argument("--language", default="hi")
     b.add_argument("--render", action="store_true")
     b.add_argument("--no-thumbs", action="store_true", help="skip the 4 thumbnails")
     b.add_argument("--quality", default="high", choices=["draft", "standard", "high"])
@@ -873,6 +1092,9 @@ def main():
     t.add_argument("project")
     t.add_argument("--theme", choices=list(THEMES), help="default: the theme the project was built with")
     t.add_argument("--script", help="default: the script the project was built from")
+    st = sub.add_parser("stills", help="PNG frames of a built project (check them before rendering)")
+    st.add_argument("project")
+    st.add_argument("--at", default="0,3,9,15,22,36,50,62,68", help="seconds, comma separated")
     r = sub.add_parser("render")
     r.add_argument("project")
     r.add_argument("--quality", default="high", choices=["draft", "standard", "high"])
@@ -881,6 +1103,8 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.cmd == "music":
         list_music()
+    elif a.cmd == "scan":
+        scan(a)
     elif a.cmd == "themes":
         list_themes()
     elif a.cmd == "thumbs":
@@ -893,6 +1117,10 @@ def main():
         thumbs.make(json.loads(sp.read_text(encoding="utf-8")), a.theme or info.get("theme") or "neon", proj)
     elif a.cmd == "build":
         build(a)
+    elif a.cmd == "stills":
+        proj = Path(a.project).resolve()
+        for f in stills(proj, [float(x) for x in a.at.split(",") if x.strip()], proj / "_work" / "stills"):
+            print(f)
     else:
         render(Path(a.project).resolve(), a.quality)
 

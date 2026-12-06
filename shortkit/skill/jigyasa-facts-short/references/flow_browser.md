@@ -108,5 +108,5 @@ bottom, run the loop again and keep only the new labels. Then ONE bash call: `cu
 (no cookies; links expire ~6 h), named from the label (`ref_a.jpg`, `ref_b.jpg`, `map_a.jpg` ... `v_<label>.mp4`).
 Identify clips by label (all are 8 s; ffprobe shows 7.92 s, 720x1280) and stills with a PIL contact sheet
 (no ffmpeg `drawtext`, it crashes on this PC). Keep all candidates in `<project>\_flow\`; copy the picks into `<project>\short\`
-(`clip_1.mp4`... and stills named by plan id, e.g. `img1_hook.jpg`, `img7_myth_curse.jpg`) (one image per prompt).
+(`clip_1.mp4`... and stills named by plan id, e.g. `img1_map.jpg`, `img7_myth_curse.jpg`) (one image per prompt).
 The ✦ watermark is handled by shortkit (logo over it), no delogo needed.

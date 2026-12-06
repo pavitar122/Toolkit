@@ -15,7 +15,8 @@ Output: `<promo>\shot_plan.md` and `short\prep.json`.
 ## Steps
 1. Split the transcript into sentences with start/end times (end = next sentence start).
 2. For every sentence pick the picture whose narration/prompt in `inventory.md` matches the words (same object,
-   place, number). Read the sheet to confirm what it shows. The hook gets the most striking frame, the CTA the
+   place, number). Read the sheet to confirm what it shows. The hook gets the most striking **clip** (motion, never a still): the first ~3.4 s are only `clip_N`
+   rows from real clips (pans only if no clip fits), a cut every 0.8-1.6 s. The CTA gets the
    most cinematic wide of the main subject (it runs to the end).
 3. Choose a framing per picture (`references/framing.md`): `crop` (one subject), `fit` (wide/comparison frames),
    `pan` (a landscape or a row of people: an image becomes a short moving clip).
@@ -27,8 +28,9 @@ Output: `<promo>\shot_plan.md` and `short\prep.json`.
 ```
 T = 61.3 s | sources: 9 clip_N (6 from clips, 3 pans) + 21 stills | thread: 2001 Spanish expedition
 | voice time | words                          | source (16:9)          | framing            | out    | shows
-| 0.00-1.80  | एवरेस्ट से 2,200 मीटर छोटा पहाड़   | h02_b.jpg              | fit, scale 1.3     | h02b   | Everest and Kailash side by side
-| 1.80-3.60  | फिर भी आज तक कोई                 | h01_clip_raw.mp4 0-8   | crop x 0.5         | clip_1 | storm clouds over the summit
+| 0.00-1.20  | एवरेस्ट से 2,200 मीटर            | h01_clip_raw.mp4 0-8   | crop x 0.5         | clip_1 | storm clouds racing over the summit
+| 1.20-2.40  | छोटा पहाड़...                      | h05_clip_raw.mp4 0-8   | crop x 0.4         | clip_2 | camera rising up the ice face
+| 2.40-3.60  | फिर भी आज तक कोई                 | h01_clip_raw.mp4 4-8   | crop x 0.5         | clip_1 | snow blowing off the peak
 | 3.60-5.20  | इसके शिखर पर नहीं पहुँचा           | s03_a.jpg              | pan x 0.2→0.7, 1.6s | clip_2 | Kailash above the plateau
 ...
 ```

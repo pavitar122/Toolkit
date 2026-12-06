@@ -9,8 +9,6 @@ assets/themes/gallery.jpg (all themes side by side, to pick from).
 Default source: assets/examples/sample-cache/burst-into-tears (cached voice + alignment, so no TTS calls).
 """
 import argparse
-import json
-import re
 import shutil
 import subprocess
 import sys
@@ -22,9 +20,8 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = Path(__file__).resolve().parent
 SKILL = HERE.parent
 sys.path.insert(0, str(HERE))
+import build_short  # noqa: E402
 from themes import THEMES  # noqa: E402
-
-NPX = "npx.cmd" if sys.platform == "win32" else "npx"
 
 
 def font(size):
@@ -33,15 +30,6 @@ def font(size):
         if Path(f).exists():
             return ImageFont.truetype(f, size)
     return ImageFont.load_default()
-
-
-def snapshot(proj, times):
-    r = subprocess.run([NPX, "--yes", "hyperframes", "snapshot", "--at", ",".join(str(t) for t in times)],
-                       cwd=proj, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    pngs = re.findall(r"(\S+frame-\d+-at-[\d.]+s\.png)", r.stdout)
-    if len(pngs) < len(times):
-        sys.exit(f"snapshot failed in {proj}:\n{r.stdout[-800:]}\n{r.stderr[-800:]}")
-    return [Path(p) for p in pngs[:len(times)]]
 
 
 def tile(name, frames, desc, w=300):
@@ -80,7 +68,7 @@ def main():
         shutil.copy(src / "_work" / "alignment.json", tmp / "_work" / "alignment.json")
         subprocess.run([sys.executable, str(HERE / "build_short.py"), "build", a.script, "--music", "none",
                         "--theme", name, "--out", str(tmp)], check=True, capture_output=True)
-        frames = snapshot(tmp, times)
+        frames = build_short.stills(tmp, times, tmp / "frames")   # Remotion stills
         tile(name, frames, THEMES[name]["desc"]).save(out_dir / f"{name}.jpg", quality=88)
     shutil.rmtree(tmp, ignore_errors=True)
 

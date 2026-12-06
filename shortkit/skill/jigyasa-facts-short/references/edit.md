@@ -1,6 +1,6 @@
 # Edit with shortkit (Hindi Short in `facts` look, AI Verse logo)
 
-`<project>\short\` holds the plan-named stills (`img01_hook.jpg` …), the 5 clips, `script_hindi.txt` and `voiceover_hindi.wav`
+`<project>\short\` holds the plan-named stills (`img01_map.jpg` …), the 5 clips, `script_hindi.txt` and `voiceover_hindi.wav`
 (intake: `references/flow.md`). By default, edit is run directly in `short\` (no sub-folders or `--each` needed).
 
 ## Music (picked by the script's taste, don't ask; files are CC-BY Kevin MacLeod, in shortkit's library)
@@ -13,10 +13,10 @@ weighs the hook and the ending as much as the middle, and takes the library trac
 TK music "<project>\short" auto
 ```
 It prints the script taste and the 5 best tracks with their match, and writes the winner into the config
-as `MUSIC = "mystery/Thunder Dreams.mp3"` (so the build and the report name a fixed track). Run it once the script
+as `MUSIC = "mystery/Lost Frontier.mp3"` (so the build and the report name a fixed track). Run it once the script
 is final (after the first analyze; it can be set while the user makes the assets). Check the printed taste fits the
 story; if the top track clearly doesn't (a bouncy track under deaths), a script word is misleading it: pick the best
-fitting track from the printed list instead, `TK music "<project>\short" "dark/Penumbra.mp3"`. The user names a track
+fitting track from the printed list instead, `TK music "<project>\short" "dark/Spider Eyes.mp3"`. The user names a track
 or says "no music" → that wins (none → `MUSIC_VOLUME = 0.0`).
 **Never use the dockit `india\` tracks** (Hidden Wonders, Dhaka, Himalayan Atmosphere, Jalandhar, Lotus) as a
 Short's background music: the user banned them, not even as a fallback (they are not in shortkit's library and the
@@ -100,9 +100,16 @@ or echo: quoting breaks on it.
 - One row per 1-2.2 s, every `end_time` = a word start; each shot shows what those words say.
 - Clip rows: `src_start` inside the right shot of the frame sheet, `src_start + src_len` ≤ the inventory scene end
   (never cross a scene cut). Photo rows: `0, 0`.
-- Open on the hook still; a cut on every reveal word; end on the finale wide (last row `end_time = None`).
+- Open on clip 1 (`"1"`), never a photo: the first ~3.4 s are only clip rows, 0.8-1.6 s each, `True` flash on the
+  2nd or 3rd cut. `build` warns `hook: ...` otherwise (fix it). Keep `HOOK_FX` unset (= "punch": title slam-in, top
+  shade, punch-in on hook cuts); `HOOK_FX = "plain"` only if the user wants the old soft title. A cut on every reveal word; end on the finale wide (last row `end_time = None`).
 - Zoom alternates: clips 1.00↔1.06, photos 1.00→1.12 (myth stills 1.12→1.00 for a pull-back feel).
-  ~5-7 `True` flashes on reveal cuts ("लेकिन सच...", numbers, the twist).
+  ~5-7 `True` flashes on reveal cuts ("लेकिन सच...", numbers, the twist): they become punch / flash transitions.
+- Transitions: leave `TRANSITIONS` unset. Every cut gets a Remotion transition picked for it (whips and zooms in the
+  hook, then whip / zoom / spin / wipe / iris / blur / glitch varied); build prints the mix (`transitions: N cuts ...`).
+  To pick one yourself, put its name as the 7th value: an `"iris"` on the finale reveal, `"glitch"` on a myth, `"cut"`
+  for a hard cut. The first build renders the transition frames with Remotion (~1-3 min more); unchanged ones are
+  reused. `TRANSITIONS = "cut"` only if the user wants plain hard cuts or Remotion cannot run.
 - No reused footage; slow motion (`src_len` < 0.85 × shot) only on 2-4 dramatic shots (renders ~5x slower).
 - Write a `# what it shows   "the words"` comment on every row.
 

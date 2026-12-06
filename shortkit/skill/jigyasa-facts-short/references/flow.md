@@ -8,7 +8,8 @@ Tell the user, in this order and briefly:
 1. `master_prompt.md` is ready (link it), with N images (0 credits) + 5 Veo 3.1 Lite clips (50 credits).
 2. Flow setup: new project, Settings defaults (Image 9:16 · x1 · Nano Banana 2.1; Video 9:16 · x1 · Veo 3.1 Lite;
    Confirm before generating: Always), credits ≥ 50, Agent on.
-3. Paste order: Agent Instructions box → Message 1 (REF_world; check it) → Message 2 (all stills) → Message 3
+3. Paste order: Agent Instructions box → Message 1 (REF_world; check it) → Message 2a, 2b … (the stills, ≤ 20 each;
+   paste the next one when the last is done) → Message 3
    (clips; the approval card must read 5 videos · Veo 3.1 Lite · 50 credits).
 4. **Where to put the assets** (the block below, with the real project path).
 5. "Then tell me `assets ready`."
@@ -38,7 +39,19 @@ Don't rename or unzip anything; extra images and retries can stay there too. The
    - Two candidates for one ID → the one that fits the plan row better; keep the other as an alternate.
    - REF_world is not a still unless the plan uses it; a missing still → use the best alternate or REF_world and
      say so; a missing clip → ask the user (or replan that block with stills) before editing.
-3. Copy the picks into `short\` under plan names: stills `img01_hook.jpg` … (alias = name without `.jpg`), clips
+3. Copy the picks into `short\` under plan names: stills `img01_map.jpg` … (alias = name without `.jpg`), clips
    as `_flow\v_clip_N.mp4` (raw) → see `references/edit.md` for the Veo watermark clean-up into `short\clip_N.mp4`.
 4. Check: every IMG row and CLIP of `shot_plan.md` has a file; all stills 9:16 (768x1376), clips 720x1280 ~7.92 s
    (ffprobe). Then go on with `references/edit.md`.
+5. **Second watermark on stills ("AI" badge).** Besides the ✦ sparkle (the logo covers it), some Nano Banana stills
+   carry a small rounded "AI" badge further into the corner (seen Dec 2026 on ~1 in 4 stills). After the 9:16 reframe
+   it peeks out below-right of the logo. Look once at a sheet of every still's bottom-right 200x160 corner; for each
+   still with the badge, paint it out in `short\<id>.jpg` (the original stays in `_flow\`) before the first build:
+   ```python
+   import cv2, numpy as np                      # 768x1376 stills: badge box = (w-86, h-74) .. (w-26, h-26)
+   a = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR); h, w = a.shape[:2]
+   m = np.zeros((h, w), np.uint8); cv2.rectangle(m, (w - 86, h - 74), (w - 26, h - 26), 255, -1)
+   cv2.imencode('.jpg', cv2.inpaint(a, m, 9, cv2.INPAINT_TELEA), [cv2.IMWRITE_JPEG_QUALITY, 95])[1].tofile(path)
+   ```
+   (np.fromfile / tofile: cv2.imread cannot open the Hindi folder names.) A still fixed after a build: delete its
+   `short\_work\seg\sNN_*.mp4` and `short\_work\transitions.txt` (both are cached by command, not by content).

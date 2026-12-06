@@ -1,6 +1,6 @@
 ---
 name: english-unlocked-shorts
-description: Builds a 60-90 second vertical YouTube Short (1080x1920 MP4) that teaches one English word OR one English phrase / idiom / phrasal verb (e.g. "burst into tears", "get acquainted with", "break the ice") in Hinglish (Hindi + English, Indian accent) for the "English Unlocked" channel. Writes the Hindi+English script, generates narration with Gemini TTS (Google AI Studio API key), force-aligns the script to the voice for frame-exact word-by-word karaoke captions, re-paces the voice (fast Hindi talk, slow clear English examples, dramatic beats), lets the user pick background music, and renders animated scenes with HyperFrames. Phrases get their own episode format (literal-vs-real meaning card, how-to-use card with verb forms). Pick from 13 visual themes with reference pictures; every build also makes 4 matching thumbnails (word, question hook, common mistake, study card). Use this whenever the user gives an English word or phrase (e.g. "profound", "resilient", "burst into tears", "get the hang of") and wants a short, reel, video, "word of the day", vocabulary video, English Unlocked content, Verbify content (old channel name), idiom / phrase of the day, or says "make the next word/phrase" / "do the same for <word>" - even if they never mention TTS, HyperFrames or Shorts.
+description: Builds a 60-90 second vertical YouTube Short (1080x1920 MP4) that teaches one English word OR one English phrase / idiom / phrasal verb (e.g. "burst into tears", "get acquainted with", "break the ice") in Hinglish (Hindi + English, Indian accent) for the "English Unlocked" channel. Writes the Hindi+English script, generates narration with Gemini TTS (Google AI Studio API key), force-aligns the script to the voice for frame-exact word-by-word karaoke captions, re-paces the voice (fast Hindi talk, slow clear English examples, dramatic beats), lets the user pick background music, and renders animated scenes with Remotion. Phrases get their own episode format (literal-vs-real meaning card, how-to-use card with verb forms). Pick from 13 visual themes with reference pictures; every build also makes 4 matching thumbnails (word, question hook, common mistake, study card). Use this whenever the user gives an English word or phrase (e.g. "profound", "resilient", "burst into tears", "get the hang of") and wants a short, reel, video, "word of the day", vocabulary video, English Unlocked content, Verbify content (old channel name), idiom / phrase of the day, or says "make the next word/phrase" / "do the same for <word>" - even if they never mention TTS, Remotion or Shorts. Batch mode - called on a selected folder with no word given, it scans for empty folders and makes one Short per empty folder, the folder name being the word or phrase, with script, music and theme approved automatically; also "make all the shorts in this folder".
 ---
 
 # English Unlocked - English Word & Phrase Shorts
@@ -12,7 +12,7 @@ animated cards synced to the voice, word-by-word captions, ducked background mus
 word -> script.json -> Gemini TTS (1 request) -> trim
      -> forced alignment of the script to the voice (MMS, every word timed, ~1 min on CPU, cached)
      -> pacing pass: cut at natural pauses, per-phrase speed + designed pauses (word times carried through)
-     -> captions + scene cues from those times -> ducked music bed -> HyperFrames index.html -> render MP4
+     -> captions + scene cues from those times -> ducked music bed -> Remotion composition -> render MP4
 ```
 
 ## Where things go (important)
@@ -21,27 +21,32 @@ word -> script.json -> Gemini TTS (1 request) -> trim
   into it.
 - **Workspace** = the folder the user has open / selected when they call the skill. Run every command from there.
   Everything for one Short goes into `<workspace>/<slug>/` (slug = word or phrase in kebab-case, e.g.
-  `burst-into-tears`): `script.json`, the HyperFrames project, `_work/` scratch and the video `<slug>.mp4`.
+  `burst-into-tears`): `script.json`, `narration.wav`, `music_bed.mp3`, `_work/` scratch (incl. the Remotion props) and the video `<slug>.mp4`.
 - Always call scripts by their full path: `python "<SKILL_DIR>/scripts/build_short.py" ...` (quote it; it may
-  contain spaces). Scripts: `build_short.py` (pipeline), `align.py` (word timing), `gemini_tts.py` (TTS),
-  `themes.py` (looks), `make_theme_gallery.py` (theme pictures).
+  contain spaces). Scripts: `build_short.py` (pipeline), `mmsalign.py` (word timing), `gemini_tts.py` (TTS),
+  `themes.py` (looks), `thumbs.py` (thumbnails), `remotion_env.py` (Remotion install + render),
+  `make_theme_gallery.py` (theme pictures). The video itself is the Remotion project in `<SKILL_DIR>/remotion/`.
 
 ## Setup (check once, fix only what is missing)
 
-1. **Node.js >= 22**, **FFmpeg**, **Python 3.9+** on PATH. `npx hyperframes doctor` checks Node, FFmpeg and Chrome.
-2. Python packages: `pip install numpy torch torchaudio` (forced aligner). Optional fallback: `pip install faster-whisper`.
+1. **Node.js >= 18** (with npm), **FFmpeg**, **Python 3.9+** on PATH. Remotion 4.0.530, React 18 and GSAP are used
+   from the global npm folder (shared with shortkit / dockit); the first build installs whatever is missing
+   (`npm install -g ...`) and Remotion's Chrome Headless Shell (~100 MB) once. Pillow (`pip install pillow`) for thumbnails.
+2. Python packages: `pip install numpy torch torchaudio` (MMS forced aligner, required). `pip install cactus-compute huggingface_hub`
+   (Shruti: when a take does not read the script it prints what the voice really says; optional).
 3. **Gemini API key** from Google AI Studio (https://aistudio.google.com/apikey). Put it in `.env`
    inside this skill folder (copy `.env.example`) or export `GEMINI_API_KEY`. Never print the key.
 4. First build downloads the MMS forced-alignment model once (~1.2 GB, free, from dl.fbaipublicfiles.com, cached in
    `~/.cache/torch`). Ask the user before the first download if it is not cached yet.
-5. Music: 30 royalty-free tracks across 6 moods are pre-installed in `assets/music/` (see `assets/music/README.md`).
+5. Music: 5 royalty-free tracks (Kevin MacLeod, CC-BY 4.0) are pre-installed in `assets/music/curious/`: Doobly Doo, Investigations, Marty Gots a Plan, Sneaky Snitch, Wallpaper (see `assets/music/README.md`).
 
 If the user has no key yet, stop and tell them how to get one - do not fake the audio.
 
 ## Workflow
 
 ### Step 1 - Gather the inputs
-Needed: the **word or phrase**. More than one word (or an idiom / phrasal verb) = **phrase mode** (Step 2b).
+Needed: the **word or phrase**. Called on a folder with no word (or "make all the shorts in this folder")
+-> **Batch mode** below: skip these questions. More than one word (or an idiom / phrasal verb) = **phrase mode** (Step 2b).
 Everything else has a default. If the user hasn't said, ask these in ONE message:
 - **Script**: use theirs as-is, or should you write it (default: you write it in the English Unlocked format)?
 - **Background music**: run `python "<SKILL_DIR>/scripts/build_short.py" music`, show the numbered list, let them pick (or "none").
@@ -113,11 +118,12 @@ Writing rules (words and phrases):
 python "<SKILL_DIR>/scripts/build_short.py" build <slug>/script.json --out <slug> --music <name|number|none> --theme neon
 ```
 Flags: `--pace dynamic|calm|flat`, `--voice Kore`, `--music-volume 0.12`, `--force-tts` (new voice take),
-`--align mms|whisper|linear` (default auto = mms, then whisper, then linear), `--out <folder>` (default `<slug>` in the current folder),
+`--out <folder>` (default `<slug>` in the current folder),
 `--render` (build + render `<slug>.mp4` in one go), `--no-thumbs` (skip the thumbnails).
 
-Fills `<workspace>/<slug>/` (HyperFrames project: `index.html`, `narration.wav`, `music_bed.mp3`, `fonts/`, and `_work/`
-with `voice_raw.wav`, the cached alignment and `timeline.json` = every word's time). TTS and alignment are cached,
+Fills `<workspace>/<slug>/` (`narration.wav`, `music_bed.mp3`, `thumbnails/`, and `_work/` with `voice_raw.wav`, the cached
+alignment, `timeline.json` = every word's time, and `remotion/short_props.json` = everything the Remotion composition
+draws: scene markup, theme CSS and the GSAP animation timeline). TTS and alignment are cached,
 so changing pace, look or music rebuilds in seconds.
 
 Read the build output: `[align] engine=mms: N/N words placed directly` is the healthy line. A `!! the voice does not
@@ -126,12 +132,10 @@ and rerun with `--force-tts`. `engine=linear` means captions are estimated: fix 
 
 ### Step 4 - Check, then render
 ```bash
-cd <slug>
-npx hyperframes lint                       # must show 0 errors (nested-structure warnings are expected)
-npx hyperframes snapshot --at 0,3,9,15,22,50,62,68   # PNGs: look at them
-npx hyperframes render --quality high --fps 30 --output <slug>.mp4   # 1080x1920 MP4
+python "<SKILL_DIR>/scripts/build_short.py" stills <slug> --at 0,3,9,15,22,50,62,68   # PNGs in <slug>/_work/stills
+python "<SKILL_DIR>/scripts/build_short.py" render <slug> --quality high              # 1080x1920 MP4 -> <slug>/<slug>.mp4
 ```
-Look at the snapshots before rendering. Check: every Hindi character renders (no boxes), nothing sits in the
+Look at the stills before rendering. Check: every Hindi character renders (no boxes), nothing sits in the
 bottom ~350 px or top ~170 px except the captions/pill (YouTube's UI covers those), the highlighted word in each
 example is visible, the caption under each frame matches the card above it. `--quality draft` for fast review renders.
 
@@ -162,6 +166,42 @@ ready-to-paste metadata block (title, description, hashtags):
   then hashtags (`#shorts #englishwords #learnenglish #spokenenglish #vocabulary #englishunlocked`).
 - Mention the actual duration and which music/voice/theme/pace were used so they can ask for tweaks.
 
+### Batch mode: one Short per empty folder
+The user makes empty folders named for words or phrases (`Obvious/`, `Break the ice/`, `02. Get_the_hang_of/`),
+selects the folder that holds them and calls the skill (no word given, or "make all the shorts in this folder").
+Every empty folder becomes one finished Short, made INSIDE that folder.
+1. **Scan** (read-only): `python "<SKILL_DIR>/scripts/build_short.py" scan "<selected folder>"`. The selected folder is
+   the path the user gave, else the current working directory. It prints:
+   - `TO MAKE`: the empty folders, also inside group folders that hold only folders (`Words/`, `Phrases/`).
+     A name with more than one word is a phrase (Step 2b).
+   - `UNFINISHED`: a `script.json` but no video, from a stopped batch. Continue them first; keep their `script.json`.
+   - `SKIPPED`: e.g. "New folder" (not renamed yet) or a name that is not English. Tell the user, never guess a word.
+   - `EARLIER SHORTS`: theme and music the Shorts already made here used.
+   Folders with files in them are never changed (except `UNFINISHED`). Nothing to make -> say so and stop.
+2. **Go, with no questions.** Calling the skill on the folder is the go-ahead for every Short in the list: scripts,
+   music, theme, pace and voice are all approved automatically - do NOT ask Step 1's questions. Say in one line which
+   words you are making and start at once. Defaults: you write every script; `--music auto` and `--theme auto` (each
+   Short gets the track / theme used least by the Shorts next to it, so neighbours look and sound different); pace
+   `dynamic`; voice `Bodi`. If the user named a theme, music, pace or voice when calling, use it for all of them.
+   Fix an obvious spelling slip in a folder name in the script's `word` and report it; never rename the folder. If a
+   name is not a word or phrase at all (`Old videos`), leave it out and say so.
+3. **Make them one at a time, each to the end** (so a stop leaves finished Shorts, not half-made ones). Stay in the
+   selected folder and pass full paths; for each `<folder>`:
+   - write `<folder>/script.json` (Step 2 / 2b, same rules and quality as a single Short; three new examples and a
+     real mistake per word, no shared template text between Shorts);
+   - `build "<folder>/script.json" --out "<folder>" --music auto --theme auto` (fix any `!!` line: length, a voice that
+     does not read the script -> `--force-tts`);
+   - `stills "<folder>"`, look at the PNGs in `<folder>/_work/stills`, fix what is wrong and build again;
+   - `render "<folder>" --quality high` in the background (several minutes), then check the mp4 exists and is
+     60-100 s and look at `<folder>/thumbnails/all.jpg`.
+   The video is `<folder>/<folder name>.mp4`. Never run two `stills` / `render` / `thumbs` at once (each one starts a
+   Chrome render that takes the whole CPU). While one renders, write and `build` the next script.
+4. **Errors**: one Short failing does not stop the batch. Retry once, note it, go on to the next. If the Gemini daily
+   quota or the key is the problem, stop the TTS calls, finish the Shorts whose voice is already made, and say which are
+   left: calling the skill on the same folder again continues from there (`UNFINISHED`).
+5. **Report** at the end: a table (word, folder, length, theme, music, status), the Step 5 metadata block for each
+   Short, then skipped and failed folders with the reason.
+
 ## How the video is styled (so you can adjust it on request)
 - 1080x1920, 30 fps; animated gradient background with soft moving blobs, dot grid, vignette.
 - Top: progress bar, channel pill, "WORD OF THE DAY" tag that turns into the word itself once it is revealed.
@@ -171,7 +211,8 @@ ready-to-paste metadata block (title, description, hashtags):
   pop in one by one (the upgrade word gets a PRO badge); outro brand + subscribe button on their words.
 - Lower third (above the Shorts UI): karaoke captions, up to 4 words, upcoming words dim, the spoken word lights up.
 - Music is looped/trimmed, faded, and side-chain ducked under the voice (it swells slightly in the pauses).
-Visual changes live in `<SKILL_DIR>/assets/template.html` (CSS) and `scene_html` / `scene_js` in `scripts/build_short.py`;
+Visual changes live in `<SKILL_DIR>/assets/short.css` (CSS) and `scene_html` / `scene_tweens` in `scripts/build_short.py`
+(markup + GSAP tweens keyed to word times; `remotion/src/Short.tsx` replays them frame by frame);
 pacing numbers live in `PACES` there, themes (colours + background patterns) in `scripts/themes.py`
 (add a theme there, then `python "<SKILL_DIR>/scripts/make_theme_gallery.py" --only <name>` for its picture). Edit those, not the generated project.
 
@@ -188,9 +229,11 @@ pacing numbers live in `PACES` there, themes (colours + background patterns) in 
   the request sends `languageCode: "en-IN"`. If it still drifts, rerun `--force-tts` for a new take, or set a custom
   `"style"` that leads with the accent. `"language_code": "hi-IN"` (or `""` for none) changes the locale.
 - **Pacing feels rushed / too slow**: `--pace calm`, or `"tempo": 0.97` in the script, or edit `PACES`.
-- **Hindi shows as boxes**: the `fonts/` folder must be next to `index.html` (the build copies it). Re-run build.
-- **Chrome not found**: install Chrome and set `HYPERFRAMES_BROWSER_PATH`, or render with `--docker`.
+- **Hindi shows as boxes**: the render copies `<SKILL_DIR>/assets/fonts` into `_work/remotion/public/fonts`; check
+  those files exist, then render again.
+- **Remotion render fails**: `npm root -g` must work; delete the half-installed package from that folder and run
+  the build again (it reinstalls Remotion 4.0.530 / gsap 3.12.5). Chrome Headless Shell: `npx remotion browser ensure`.
 
 ## Notes
 - Do not commit or echo the API key. Music must be royalty-free / properly licensed for monetised YouTube.
-- One word per run. For a batch, loop over words, reuse the same music/theme/pace.
+- One word per run, or a whole folder of empty word folders in batch mode (see Batch mode).

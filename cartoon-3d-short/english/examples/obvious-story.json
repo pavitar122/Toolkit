@@ -1,0 +1,434 @@
+{
+  "word": "obvious",
+  "kind": "word",
+  "channel": "English Unlocked",
+  "voice": "Bodi",
+  "light": "day",
+  "recipe": "caught",
+  "town": {
+    "season": "summer"
+  },
+  "thumbnail": {
+    "title": "OBVIOUS",
+    "meaning": "साफ़ / ज़ाहिर",
+    "question": "<b>OBVIOUS</b> का सही मतलब?",
+    "mistake_title": "obvious या obviously?",
+    "hook": "झूठ पकड़ा गया!"
+  },
+  "segments": [
+    {
+      "id": "hook",
+      "type": "hook",
+      "text": "मुँह पर cake लगा है, फिर भी Chintu कहता है — \"I didn't eat it!\" इस झूठ का English word?",
+      "display": {
+        "title": "OBVIOUS",
+        "subtitle": "झूठ <b>पकड़ा</b> गया!"
+      },
+      "cartoon": {
+        "place": "home",
+        "shot": "close",
+        "cast": [
+          {
+            "who": "boy",
+            "expr": "whistle",
+            "react": [
+              {
+                "on": 0,
+                "fx": "crumbs"
+              },
+              {
+                "on": "didn't",
+                "shake": true
+              },
+              {
+                "on": "झूठ",
+                "expr": "nervous",
+                "kick": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1",
+      "type": "story",
+      "text": "शाम को Mummy एक बड़ा सा chocolate cake लाईं, और बोलीं — \"Don't touch it!\"",
+      "display": {
+        "scene": "शाम · घर"
+      },
+      "cartoon": {
+        "place": "home",
+        "shot": "wide",
+        "cast": [
+          {
+            "who": "woman",
+            "x": -0.6,
+            "expr": "smile",
+            "prop": "cake",
+            "enter": "left",
+            "react": [
+              {
+                "on": "Don't",
+                "expr": "stern",
+                "cam": "over"
+              }
+            ]
+          },
+          {
+            "who": "boy",
+            "x": 0.6,
+            "expr": "neutral",
+            "react": [
+              {
+                "on": "cake",
+                "expr": "lick"
+              },
+              {
+                "on": "touch",
+                "expr": "nervous"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "type": "story",
+      "text": "Mummy गईं, और Chintu ने बस एक उंगली लगाई... फिर एक चम्मच... फिर पूरा piece!",
+      "display": {
+        "scene": "Mummy गईं..."
+      },
+      "cartoon": {
+        "place": "home",
+        "shot": "low",
+        "cast": [
+          {
+            "who": "boy",
+            "x": 0,
+            "expr": "nervous",
+            "prop": "cake",
+            "react": [
+              {
+                "on": "उंगली",
+                "expr": "lick"
+              },
+              {
+                "on": "चम्मच",
+                "expr": "grin",
+                "jump": true
+              },
+              {
+                "on": "piece",
+                "expr": "laugh",
+                "fx": "crumbs",
+                "prop": "plate",
+                "cam": "close"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "type": "story",
+      "text": "दस minute बाद Mummy लौटीं। Plate खाली, और Chintu के मुँह पर पूरा सबूत!",
+      "display": {
+        "scene": "10 minute बाद"
+      },
+      "cartoon": {
+        "place": "home",
+        "shot": "two",
+        "cast": [
+          {
+            "who": "woman",
+            "x": -0.6,
+            "expr": "neutral",
+            "enter": "left",
+            "react": [
+              {
+                "on": "खाली",
+                "expr": "shock",
+                "kick": true
+              }
+            ]
+          },
+          {
+            "who": "boy",
+            "x": 0.6,
+            "expr": "laugh",
+            "prop": "plate",
+            "react": [
+              {
+                "on": 0,
+                "fx": "crumbs"
+              },
+              {
+                "on": "सबूत",
+                "expr": "nervous",
+                "cam": "close"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "type": "story",
+      "text": "Mummy ने पूछा — \"Did you eat the cake?\" Chintu ने आँख मिलाकर कहा — \"No, Mummy!\"",
+      "cartoon": {
+        "place": "home",
+        "shot": "over",
+        "cast": [
+          {
+            "who": "woman",
+            "x": -0.6,
+            "expr": "stern",
+            "prop": "plate",
+            "react": []
+          },
+          {
+            "who": "boy",
+            "x": 0.6,
+            "expr": "whistle",
+            "react": [
+              {
+                "on": 0,
+                "fx": "crumbs"
+              },
+              {
+                "on": "No",
+                "shake": true,
+                "cam": "close"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "freeze",
+      "type": "freeze",
+      "text": "रुको! Chintu को लगा, किसी को पता नहीं चलेगा। पर सबूत तो मुँह पर है! इसे कहते हैं — obvious. मतलब — साफ़, ज़ाहिर, जो बिना बताए सबको दिख जाए।",
+      "display": {
+        "word": "obvious",
+        "pron": "ऑब-वी-अस",
+        "meaning_hi": "साफ़ / ज़ाहिर",
+        "simple": "जो बात <b>बिना बताए</b> सबको दिख जाए",
+        "en_meaning": "easy to see or understand"
+      },
+      "cartoon": {
+        "replay": "s4",
+        "at": "No",
+        "spot": "boy"
+      }
+    },
+    {
+      "id": "ex1",
+      "type": "example",
+      "text": "Mummy हँस पड़ीं: \"It's so obvious, Chintu!\" — मतलब, सबूत तो तुम्हारे मुँह पर है!",
+      "display": {
+        "label": "Example 1",
+        "en": "It's so obvious, Chintu!",
+        "hi": "सबूत तो तुम्हारे मुँह पर है!"
+      },
+      "cartoon": {
+        "place": "home",
+        "shot": "two",
+        "cast": [
+          {
+            "who": "woman",
+            "x": -0.6,
+            "expr": "stern",
+            "prop": "plate",
+            "react": [
+              {
+                "on": "हँस",
+                "expr": "laugh",
+                "cam": "medium"
+              }
+            ]
+          },
+          {
+            "who": "boy",
+            "x": 0.6,
+            "expr": "nervous",
+            "react": [
+              {
+                "on": 0,
+                "fx": "crumbs"
+              },
+              {
+                "on": "सबूत",
+                "expr": "relief_open",
+                "jump": true,
+                "cam": "low"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ex2",
+      "type": "example",
+      "text": "अगले दिन मिठाई की दुकान पर Papa चुपके से जलेबी खा रहे थे। Chintu बोला: \"Papa, it's obvious!\" यानी, सबको साफ़ दिख रहा है।",
+      "display": {
+        "label": "Example 2",
+        "en": "Papa, it's obvious!",
+        "hi": "सबको साफ़ दिख रहा है।"
+      },
+      "cartoon": {
+        "place": "sweets",
+        "shot": "over",
+        "cast": [
+          {
+            "who": "man",
+            "x": -0.6,
+            "expr": "whistle",
+            "prop": "plate",
+            "react": [
+              {
+                "on": "जलेबी",
+                "fx": "crumbs"
+              },
+              {
+                "on": "obvious",
+                "expr": "nervous",
+                "shake": true,
+                "cam": "close"
+              }
+            ]
+          },
+          {
+            "who": "boy",
+            "x": 0.7,
+            "expr": "neutral",
+            "enter": "right",
+            "react": [
+              {
+                "on": "Chintu",
+                "expr": "grin",
+                "cam": "low"
+              },
+              {
+                "on": "यानी",
+                "expr": "laugh",
+                "jump": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "quiz",
+      "type": "quiz",
+      "text": "अब आपकी बारी! \"Dadaji was ___ tired.\" यहाँ क्या आएगा — A, obvious, या B, obviously? सही जवाब — B, obviously! क्योंकि tired के साथ obviously लगता है।",
+      "tts_text": "अब आपकी बारी! \"Dadaji was blank tired.\" यहाँ क्या आएगा — A, obvious, या B, obviously? सही जवाब — B, obviously! क्योंकि tired के साथ obviously लगता है।",
+      "display": {
+        "q": "\"Dadaji was ___ tired.\"",
+        "options": [
+          "obvious",
+          "obviously"
+        ],
+        "answer": "B",
+        "why": "<b>tired</b> के साथ → <b>obviously</b> (कैसे tired?)"
+      },
+      "cartoon": {
+        "place": "station",
+        "shot": "quiz",
+        "cast": [
+          {
+            "who": "elder",
+            "x": -0.5,
+            "mode": "sit",
+            "expr": "dazed",
+            "prop": "bag",
+            "react": []
+          },
+          {
+            "who": "girl",
+            "x": 0.7,
+            "expr": "nervous",
+            "react": [
+              {
+                "on": "जवाब",
+                "expr": "laugh",
+                "jump": true
+              }
+            ]
+          }
+        ],
+        "set": [
+          {
+            "name": "bench",
+            "x": -0.5,
+            "z": -0.35
+          }
+        ]
+      }
+    },
+    {
+      "id": "outro",
+      "type": "outro",
+      "text": "अब घर में दो cake चोर हैं — और दोनों के मुँह पर सबूत! अपना obvious sentence comment में लिखो, और English Unlocked को subscribe करो!",
+      "display": {
+        "comment": "अपना <b>obvious</b> sentence लिखो!"
+      },
+      "cartoon": {
+        "place": "street",
+        "shot": "quiz",
+        "cast": [
+          {
+            "who": "woman",
+            "x": -0.9,
+            "expr": "stern",
+            "react": [
+              {
+                "on": "subscribe",
+                "expr": "laugh"
+              }
+            ]
+          },
+          {
+            "who": "man",
+            "x": 0.05,
+            "expr": "whistle",
+            "react": [
+              {
+                "on": 0,
+                "fx": "crumbs"
+              },
+              {
+                "on": "सबूत",
+                "expr": "nervous",
+                "shake": true
+              }
+            ]
+          },
+          {
+            "who": "boy",
+            "x": 0.9,
+            "expr": "grin",
+            "react": [
+              {
+                "on": 0,
+                "fx": "crumbs"
+              },
+              {
+                "on": "subscribe",
+                "expr": "laugh",
+                "jump": true,
+                "wave": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

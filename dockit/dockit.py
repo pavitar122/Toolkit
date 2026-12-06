@@ -1,6 +1,6 @@
 """dockit - image-only documentaries: Google Flow images + hand-made voiceover + Remotion edit.
 
-    python dockit.py doctor   [--install]         check node / ffmpeg / Remotion (global npm install) / Whisper;
+    python dockit.py doctor   [--install]         check node / ffmpeg / Remotion (global npm install) / MMS + Shruti;
                                                   --install first installs the global Remotion + its Chrome
     python dockit.py new      <folder> --title "..." --skin manuscript|archive|expedition|noir [--pace fast|medium] [--name X]   start a project
     python dockit.py prompts  <project>           write prompts.txt for Google Flow, list missing images
@@ -9,19 +9,25 @@
     python dockit.py take     <project> <id> [--from DIR]   move the newest downloaded image to images/<id>.<ext>
     python dockit.py grab     <project> [list.txt]  download Flow candidates (`<id> <url>` lines) + review sheets
     python dockit.py pick     <project> <id> b      use candidate b for a scene
+    python dockit.py clip     <project> <id> <file|url>   animated Flow clip for a scene -> clips/<id>.mp4
     python dockit.py narration <project>          narration.md: Google AI Studio settings + every chapter's text (you make the voice)
     python dockit.py tts      <project> [--force] take in your recordings _dk/tts/Chapter_<N>.wav (no API) -> voiceover.wav
-    python dockit.py timing   <project>           transcribe the recordings -> timing.md: every scene's real start/end + flags
+    python dockit.py timing   <project>           force-align the script to the recordings (MMS) -> timing.md: every
+                                                  scene's real start/end + flags (Shruti shows misread scenes)
+    python dockit.py voicecheck <project> [--video]   prove the voiceover is clean: peaks, clipping, loudness, chapter seams
     python dockit.py voices   [<project> <name|number>]   list the AI Studio voices / choose the project's voice
     python dockit.py music    --list              royalty-free music library by mood ("music_mood" in documentary.json)
     python dockit.py check    <project>           timing table: every scene, caption and fact
     python dockit.py still    <project> <sec> [<sec> ...]   render single frames to _dk/stills/
-    python dockit.py build    <project> [--draft] render <project>/<title>.mp4 (+ .srt, description)
+    python dockit.py build    <project> [--draft] [--part 0-60]   render <project>/<name>.mp4 (+ .srt, YouTube_upload.txt)
+    python dockit.py thumb    <project>           "thumbnails" in documentary.json -> thumbnail_N.jpg (1280x720) + sheet
+    python dockit.py meta     <project>           YouTube_upload.txt alone (title options, description, chapters, tags)
+    python dockit.py intro    [--brand jigyasa] [--out file.mp4] [--still]   the channel sting on its own
 
-documentary.json (written by `new --skin`; the jigyasa-* skills describe every key):
+documentary.json (written by `new --skin`; the jigyasa-documentary skill describes every key):
     skin, title, subtitle, accent, image_style, outro, voice {speaker, model, style, speed},
-    (word timing is always local: the script is force-aligned to each recording with the MMS aligner,
-     faster-whisper when torch/torchaudio are not installed)
+    (word timing is always local: the script is force-aligned to each recording with the MMS aligner;
+     `timing` asks Shruti what the voice really says wherever it does not read the script)
     chapters: [{title, scenes: [{id, text, prompt, move, focus, fact: [big, sub]}]}]
 """
 import array
@@ -39,12 +45,10 @@ import urllib.error
 import urllib.request
 import wave
 
-import transcribe
-
 KIT = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(KIT))
-import musictaste                                      # <toolkit>/musictaste.py: music by the taste of the script
-import mmsalign                                        # <toolkit>/mmsalign.py: script-to-voice word timing (MMS)
+sys.path.insert(0, KIT)
+import musictaste                                      # own copy (kit is self-contained): music by the taste of the script
+import mmsalign                                        # own copy (kit is self-contained): script-to-voice word timing (MMS)
 REMOTION = os.path.join(KIT, "remotion")
 FPS = 30
 INTRO = 5.0           # title card seconds
@@ -736,6 +740,43 @@ def cmd_assets(args):
 
 
 # ---------------------------------------------------------------- voiceover (made by hand in Google AI Studio)
+# How the recordings are cleaned and joined (voice_chapter / build_voice), and why:
+#  * AI Studio audio is 24 kHz and often peaks at 0 dBFS or above (true peaks of +0.3 .. +3 dBFS were measured).
+#    Resampling to 48 kHz and writing 16-bit used to hard-clip those peaks: that is the crackle. The chapter files are
+#    now 32-bit float, so nothing can clip until the single limiter at the very end.
+#  * every chapter is a separate generation, so each gets one linear gain to the same loudness before they are joined.
+#  * the final loudness is ONE static gain + a lookahead limiter. The old single-pass `loudnorm` moved its gain all the
+#    time (8 dB swing inside one minute), pumped the noise floor and distorted the peaks.
+#  * each chapter keeps a little natural room at both ends and is faded in / out over a few ms, so a seam is never
+#    a step from silence into the middle of a word.
+VOICE_LUFS = -16.0                       # narration loudness before the limiter ("voice_lufs" in documentary.json / brand)
+VOICE_CEIL = 0.79                        # limiter ceiling, linear (-2 dBFS): headroom for music, effects and AAC
+VOICE_ATTACK, VOICE_RELEASE = 8, 120     # limiter times in ms
+
+
+def lufs(path):
+    """Integrated loudness (EBU R128) of a file in LUFS, None when it is silent."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-af", "ebur128=framelog=quiet", "-f", "null", "-"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    m = re.findall(r"I:\s+(-?\d+(?:\.\d+)?)\s+LUFS", r.stderr)
+    return float(m[-1]) if m else None
+
+
+def voice_chapter(src, dst, speed=1.0, max_pause=None):
+    """One recording -> a clean chapter file: 48 kHz mono 32-bit float (no clipping), DC / rumble removed, pauses
+    squeezed to `max_pause`, ends trimmed with 60 ms of natural room kept, 8 ms fade in and 15 ms fade out."""
+    squeeze = ""
+    if max_pause:
+        mp = float(max_pause)
+        squeeze = (f"silenceremove=stop_periods=-1:stop_duration={mp:.2f}:stop_threshold=-42dB:"
+                   f"stop_silence={mp * 0.85:.2f},")
+    trim = "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.06"
+    tempo = f"atempo={speed:.3f}," if abs(speed - 1) > 0.005 else ""
+    ffmpeg("-i", src, "-af", "aresample=48000,highpass=f=35," + squeeze + trim + ",areverse," + trim + ",areverse," + tempo +
+           "afade=t=in:d=0.008,areverse,afade=t=in:d=0.015,areverse",
+           "-ac", "1", "-c:a", "pcm_f32le", dst)
+
+
 def voice_conf(*layers):
     """The voice from the brand / video / command line, later layers winning: {speaker, model, style, speed}.
     One voice for the whole video: every chapter is read with exactly these settings."""
@@ -828,7 +869,7 @@ def cmd_narration(args):
 def cmd_tts(args):
     """tts <project> [--force]: takes in the voiceover the user made by hand (no API): _dk/tts/Chapter_<N>.wav for
     every chapter. Missing chapters -> writes narration.md and stops. Then trims, squeezes pauses, lays out
-    voiceover.wav (word timing later is local Whisper, as before)."""
+    voiceover.wav (word timing later: the script force-aligned by the MMS aligner)."""
     proj = os.path.abspath(positional(args)[0])
     doc = load(proj)
     brand = load_brand(doc) or {}
@@ -861,15 +902,9 @@ def cmd_tts(args):
         die("ffmpeg is not on PATH: install ffmpeg and add its bin folder to PATH")
     print(f"voiceover from your {len(chapters)} chapter recording(s) (no API)")
     for i, src in sorted(have.items()):
-        clean = os.path.join(td, f"ch{i:02}.wav")       # trimmed, 48 kHz mono, optional speed change
-        tempo = f",atempo={speed:.3f}" if abs(speed - 1) > 0.005 else ""
+        clean = os.path.join(td, f"ch{i:02}.wav")       # clean 48 kHz mono float chapter (see voice_chapter)
         # "max_pause" (seconds) in documentary.json: every pause inside the narration is cut down to at most this long
-        mp = doc.get("max_pause")
-        squeeze = (f"silenceremove=stop_periods=-1:stop_duration={float(mp):.2f}:stop_threshold=-42dB:"
-                   f"stop_silence={float(mp) * 0.85:.2f}," if mp else "")
-        ffmpeg("-i", src, "-af", squeeze + "silenceremove=start_periods=1:start_threshold=-50dB,areverse,"
-               "silenceremove=start_periods=1:start_threshold=-50dB,areverse,aresample=48000" + tempo,
-               "-ac", "1", "-c:a", "pcm_s16le", clean)
+        voice_chapter(src, clean, speed, doc.get("max_pause"))
         print(f"  chapter {i}: {os.path.basename(src)} -> {duration(clean):.1f} s")
         memo[str(i)] = {"text": texts[i - 1], "mtime": os.path.getmtime(src), "file": os.path.basename(src)}
     json.dump(memo, open(memo_p, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
@@ -1384,24 +1419,10 @@ def with_music(snd, music, reveal_s, length_s):
     return out
 
 
-# ---------------------------------------------------------------- word timing: MMS forced alignment (Whisper fallback)
+# ---------------------------------------------------------------- word timing: MMS forced alignment (+ Shruti check)
 def norm(w):
     w = w.lower().replace("\u093c", "").replace("\u0901", "\u0902").replace("\u200d", "").replace("\u200c", "")
     return re.sub(r"[^\w\u0900-\u097f]", "", w).replace("\u0964", "")
-
-
-def heard_words(wav, lang, proj):
-    """[(word, start, end)] for one chapter wav, by local Whisper, cached in _dk/align."""
-    h = hashlib.md5(open(wav, "rb").read()).hexdigest()[:16]
-    cache = os.path.join(work(proj, "align"), f"{h}_{lang}_whisper.json")
-    if os.path.exists(cache):
-        return json.load(open(cache, encoding="utf-8"))["words"]
-    print(f"  word timing: {os.path.basename(wav)} ...", flush=True)
-    used, words = transcribe.words(wav, lang)
-    if words:
-        json.dump({"engine": used, "words": words}, open(cache, "w", encoding="utf-8"), ensure_ascii=False)
-        print(f"  word timing: {os.path.basename(wav)} by {used} ({len(words)} words)", flush=True)
-    return words
 
 
 MMS_MIN = 0.6          # scene confidence: read correctly ~0.85-0.95, different words ~0.4 (measured)
@@ -1410,13 +1431,11 @@ _MMS_STATE = {}
 
 def script_times(wav, toks, proj):
     """[(start, end, score)] for every script token of one chapter wav: the script force-aligned to the recording
-    (MMS, local CPU, cached in _dk/align). None when the aligner cannot run here -> the caller uses Whisper."""
+    (MMS, local CPU, cached in _dk/align). Stops with the install command when the aligner cannot run here."""
     if "why" not in _MMS_STATE:
         _MMS_STATE["why"] = mmsalign.available()
-        if _MMS_STATE["why"]:
-            print(f"  word timing: MMS aligner not available ({_MMS_STATE['why']}); using Whisper", flush=True)
     if _MMS_STATE["why"]:
-        return None
+        die(f"word timing needs the MMS aligner: {_MMS_STATE['why']}")
     h = hashlib.md5(open(wav, "rb").read()).hexdigest()[:16]
     th = hashlib.md5(" ".join(toks).encode("utf-8")).hexdigest()[:10]
     cache = os.path.join(work(proj, "align"), f"{h}_mms_{th}.json")
@@ -1424,15 +1443,39 @@ def script_times(wav, toks, proj):
         return [tuple(x) for x in json.load(open(cache, encoding="utf-8"))["times"]]
     print(f"  word timing: {os.path.basename(wav)} (MMS forced alignment) ...", flush=True)
     try:
-        res, _ = mmsalign.align_tokens(wav, toks, engine="mms", verbose=False)
+        res = mmsalign.align_tokens(wav, toks)
     except Exception as e:  # noqa: BLE001
-        print(f"  word timing: MMS failed on {os.path.basename(wav)} ({e}); using Whisper", flush=True)
-        return None
+        die(f"word timing: MMS failed on {os.path.basename(wav)} ({e}): check the recording")
     times = [(s, e, sc) for _, s, e, sc in res]
     json.dump({"engine": "mms", "times": times}, open(cache, "w", encoding="utf-8"))
     conf = sum(t[2] for t in times) / max(1, len(times))
     print(f"  word timing: {os.path.basename(wav)} by MMS ({len(times)} words, confidence {conf:.0%})", flush=True)
     return times
+
+
+def heard_words(wav, lang, proj):
+    """[(word, start, end)] of what the voice really says in one chapter wav: Shruti transcript timed by MMS (the
+    kit's word-timing pipeline for a voice that does not read its script), cached in _dk/align. None when Shruti
+    cannot run here (cactus-compute missing): the caller then shows the script words only."""
+    h = hashlib.md5(open(wav, "rb").read()).hexdigest()[:16]
+    cache = os.path.join(work(proj, "align"), f"{h}_{lang}_shruti.json")
+    if os.path.exists(cache):
+        return [tuple(x) for x in json.load(open(cache, encoding="utf-8"))["words"]]
+    if "shruti" not in _MMS_STATE:
+        _MMS_STATE["shruti"] = mmsalign.shruti_available()
+        if _MMS_STATE["shruti"]:
+            print(f"  heard text: Shruti not available ({_MMS_STATE['shruti']})", flush=True)
+    if _MMS_STATE["shruti"]:
+        return None
+    print(f"  heard text: {os.path.basename(wav)} (Shruti) ...", flush=True)
+    try:
+        r = mmsalign.time_voice(wav, None, lang, log=lambda m: None)
+    except Exception as e:  # noqa: BLE001
+        print(f"  heard text: Shruti failed on {os.path.basename(wav)} ({e})", flush=True)
+        return None
+    words = [(w, s, e) for w, s, e, _ in r["words"]]
+    json.dump({"engine": "shruti+mms", "words": words}, open(cache, "w", encoding="utf-8"), ensure_ascii=False)
+    return words
 
 
 def chapter_tokens(ch):
@@ -1444,38 +1487,15 @@ def chapter_tokens(ch):
     return toks, owner
 
 
-def align(tokens, heard, total):
-    """Times for every script token: matched tokens take the heard times, the rest are spread by length between."""
-    import difflib
-    n = len(tokens)
-    times = [None] * n
-    if heard:
-        a = [norm(t) for t in tokens]
-        b = [norm(w[0]) for w in heard]
-        for blk in difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks():
-            if blk.size < 2:                   # a lone matching word ("और", "के") is often a false anchor
-                continue
-            for k in range(blk.size):
-                times[blk.a + k] = (heard[blk.b + k][1], heard[blk.b + k][2])
-    i = 0
-    while i < n:
-        if times[i]:
-            i += 1
-            continue
-        j = i
-        while j < n and not times[j]:
-            j += 1
-        t0 = times[i - 1][1] if i > 0 else 0.0
-        t1 = times[j][0] if j < n else total
-        span = max(0.05, t1 - t0)
-        lens = [len(tokens[k]) + 2 for k in range(i, j)]
-        acc = t0
-        for k, ln in zip(range(i, j), lens):
-            d = span * ln / sum(lens)
-            times[k] = (acc, acc + d)
-            acc += d
-        i = j
-    return times
+def spread(tokens, total):
+    """Draft times without a recording: the tokens spread over `total` seconds by length."""
+    lens = [len(t) + 2 for t in tokens]
+    acc, out = 0.0, []
+    for ln in lens:
+        d = max(0.05, total) * ln / max(1, sum(lens))
+        out.append((acc, acc + d))
+        acc += d
+    return out
 
 
 def spoken_tokens(text):
@@ -1558,7 +1578,6 @@ def timeline(proj, doc, words=True):
     lk = look(doc)
     L, style, brand = lk["L"], lk["style"], lk["brand"]
     durs = chapter_durs(proj, doc)
-    lang = doc.get("lang", "en")
     chapters = doc["chapters"]
     hook = bool(chapters[0].get("hook"))
     t = 0.0
@@ -1594,12 +1613,7 @@ def timeline(proj, doc, words=True):
         s0, d = starts[ci], durs[ci]
         speech.append((s0, s0 + d))
         toks, owner = chapter_tokens(ch)
-        mms = script_times(wavs[ci], toks, proj) if words else None
-        if mms:
-            times = [(a, b) for a, b, _ in mms]
-        else:
-            heard = heard_words(wavs[ci], lang, proj) if words else None
-            times = align(toks, heard, d)
+        times = [(a, b) for a, b, _ in script_times(wavs[ci], toks, proj)] if words else spread(toks, d)
         block_start = 0.0 if (hook and ci == 0) else (cards[ci - (1 if hook else 0)]["start"] if cards_on else None)
         if not hook and ci == 0 and "title" in front:
             block_start = front["title"][0]          # the first image sits under the title
@@ -1652,18 +1666,25 @@ def timeline(proj, doc, words=True):
 
 
 def build_voice(proj, doc, tl):
-    """voiceover.wav laid out exactly on the timeline: silence, chapter, silence, chapter ..."""
+    """voiceover.wav laid out exactly on the timeline: silence, chapter, silence, chapter ...
+    Each chapter gets one linear gain to the same loudness (they are separate recordings), then one lookahead limiter
+    catches the rare peak. No dynamic loudnorm (it pumped and distorted); no hard clipping anywhere."""
     ws = chapter_wavs(proj, doc)
+    target = float(doc.get("voice_lufs", (load_brand(doc) or {}).get("voice_lufs", VOICE_LUFS)))
     ins, fg, cursor, n = [], "", 0.0, 0
     for st, w, d in zip(tl["starts"], ws, tl["durs"]):
         gap = max(0.02, st - cursor)
+        have = lufs(w)
+        gain = max(-12.0, min(18.0, target - have)) if have is not None else 0.0
         ins += ["-f", "lavfi", "-t", f"{gap:.3f}", "-i", "anullsrc=r=48000:cl=mono", "-i", w]
         fg += f"[{n}:a]aformat=sample_rates=48000:channel_layouts=mono[a{n}];" \
-              f"[{n + 1}:a]aresample=48000,aformat=sample_rates=48000:channel_layouts=mono[a{n + 1}];"
+              f"[{n + 1}:a]aresample=48000,volume={gain:.2f}dB,aformat=sample_rates=48000:channel_layouts=mono[a{n + 1}];"
         n += 2
         cursor = st + d
-    fg += "".join(f"[a{i}]" for i in range(n)) + f"concat=n={n}:v=0:a=1,loudnorm=I=-15:TP=-1.5:LRA=11," \
-                                                  "aresample=48000[out]"
+    # the limiter looks ahead VOICE_ATTACK ms, so its output is that late: cut it off again to keep the sync exact
+    fg += "".join(f"[a{i}]" for i in range(n)) + f"concat=n={n}:v=0:a=1," \
+        f"alimiter=limit={VOICE_CEIL}:attack={VOICE_ATTACK}:release={VOICE_RELEASE}:level=0," \
+        f"atrim=start={VOICE_ATTACK / 1000:.3f},asetpts=PTS-STARTPTS[out]"
     out = os.path.join(proj, "voiceover.wav")
     ffmpeg(*ins, "-filter_complex", fg, "-map", "[out]", "-ac", "1", "-c:a", "pcm_s16le", out)
     return out
@@ -1708,12 +1729,12 @@ def timing_path(proj):
 
 
 def cmd_timing(args):
-    """timing <project>: times every chapter recording (script force-aligned by MMS, else local Whisper) and writes
+    """timing <project>: times every chapter recording (script force-aligned by MMS; where the voice does not read the
+    script, Shruti writes what it really says) and writes
     timing.md + _dk/timing.json:
     each scene's start / end / length in the final video, the words the voice really says there, and flags (long
     scene to split, short scene to merge, voice differs from the script, clip longer than its scene). Run it after
     `tts`, before `master`, so the Flow prompts are written for the scenes as they are actually timed."""
-    import difflib
     proj = os.path.abspath(positional(args)[0])
     doc = load(proj)
     tl = timeline(proj, doc)
@@ -1725,30 +1746,32 @@ def cmd_timing(args):
     for ci, ch in enumerate(doc["chapters"]):
         for sc in ch["scenes"]:
             owner[sc["id"]] = (ci, sc)
-    heard = []                                   # per chapter: (word, start, end, aligner score or None)
+    script_w = []                                # per chapter: (script word, start, end, aligner score)
     for ci, ch in enumerate(doc["chapters"]):
         s0 = tl["starts"][ci]
         toks, _ = chapter_tokens(ch)
-        mms = script_times(wavs[ci], toks, proj)
-        if mms:
-            heard.append([(w, s0 + a, s0 + b, sc) for w, (a, b, sc) in zip(toks, mms)])
-        else:
-            heard.append([(w, s0 + a, s0 + b, None) for w, a, b in heard_words(wavs[ci], lang, proj)])
+        script_w.append([(w, s0 + a, s0 + b, sc) for w, (a, b, sc) in zip(toks, script_times(wavs[ci], toks, proj))])
+    heard = {}                                   # per chapter, only where needed: what Shruti hears (word, start, end)
+
+    def heard_in(ci, t0, t1):
+        if ci not in heard:
+            hw = heard_words(wavs[ci], lang, proj)
+            heard[ci] = None if hw is None else [(w, tl["starts"][ci] + a, tl["starts"][ci] + b) for w, a, b in hw]
+        return None if heard[ci] is None else [w for w, a, b in heard[ci] if t0 <= (a + b) / 2 < t1]
+
     rows, warn = [], 0
     for i, s in enumerate(tl["scenes"]):
         ci, sc = owner[s["id"]]
         nxt = tl["scenes"][i + 1]["start"] if i + 1 < len(tl["scenes"]) else 1e9
-        inside = [x for x in heard[ci] if s["start"] - 0.3 <= (x[1] + x[2]) / 2 < nxt]
+        inside = [x for x in script_w[ci] if s["start"] - 0.3 <= (x[1] + x[2]) / 2 < nxt]
         ln = s["end"] - s["start"]
-        if inside and inside[0][3] is not None:  # MMS: the scene's own words + how sure the aligner is they are said
-            said = [w + ("(?)" if sc_ < 0.3 else "") for w, a, b, sc_ in inside]
-            ratio = sum(x[3] for x in inside) / len(inside)
-        else:
-            said = [w for w, a, b, _ in inside]
-            h = "".join(norm(w) for w in said)       # letter level: Whisper's Hindi spelling slips don't count
-            ratio = max(difflib.SequenceMatcher(None, "".join(norm(t) for t in spoken_tokens(sc.get(k) or "")), h,
-                                                autojunk=False).ratio() for k in ("text", "caption")) if h else None
-        mms_row = bool(inside) and inside[0][3] is not None
+        # the scene's own words + how sure the aligner is they are said there
+        said = [w + ("(?)" if sc_ < 0.3 else "") for w, a, b, sc_ in inside]
+        ratio = sum(x[3] for x in inside) / len(inside) if inside else None
+        if ratio is not None and ratio < MMS_MIN:    # misread? show what the voice really says (Shruti)
+            hw = heard_in(ci, s["start"] - 0.3, nxt)
+            if hw:
+                said = ["[Shruti hears]"] + hw
         flags = []
         framed = i + 1 < len(tl["scenes"]) and tl["scenes"][i + 1]["start"] == tl["front"].get("title", (None,))[0]
         under_title = s["start"] == tl["front"].get("title", (None,))[0]   # runs on under the sting / title page
@@ -1756,10 +1779,10 @@ def cmd_timing(args):
             flags.append(f"long ({ln:.1f} s): split into two scenes with two images")
         if ln < 2:
             flags.append(f"short ({ln:.1f} s): merge with the scene before or after")
-        if ratio is None:
-            flags.append("not transcribed: timing spread from the neighbours, listen to check")
-        elif ratio < (MMS_MIN if mms_row else 0.55):
-            flags.append(f"voice differs from the script ({ratio:.0%} {'aligner confidence' if mms_row else 'match'}): "
+        if ratio is None and not under_title:
+            flags.append("no words in this scene: check where it starts")
+        elif ratio is not None and ratio < MMS_MIN:
+            flags.append(f"voice differs from the script ({ratio:.0%} aligner confidence): "
                          "listen; misread -> re-record the chapter")
         if sc.get("clip_prompt") and ln > 8.5:
             flags.append(f"clip_prompt on a {ln:.1f} s scene: a clip is 8 s, split the scene or drop the clip")
@@ -2361,6 +2384,71 @@ def cmd_meta(args, tl=None):
 
 
 # ---------------------------------------------------------------- doctor
+def audio_samples(path, sr=48000):
+    """Mono float32 samples of a file's audio at `sr` (decoded by ffmpeg)."""
+    import numpy as np
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, dtype=np.float32)
+
+
+def cmd_voicecheck(args):
+    """voicecheck <project> [--video]: proves the voiceover joins are clean. Per chapter: the recording's loudness and
+    true peak (a hot recording is what used to crackle) and whether the chapter file starts / ends on silence; for
+    voiceover.wav: peak, clipped samples, loudness. --video also checks the rendered video's audio for clipping."""
+    import numpy as np
+    proj = os.path.abspath(positional(args)[0])
+    doc = load(proj)
+    td = os.path.join(proj, "_dk", "tts")
+    problems = []
+    have = manual_audio(td, len(doc["chapters"])) if os.path.isdir(td) else {}
+    wavs = chapter_wavs(proj, doc)
+    if not wavs:
+        die("the voiceover is not made yet: run `dockit.py tts` first")
+    db = lambda v: 20 * np.log10(max(float(v), 1e-9))
+    print("chapter  length   recording: loudness  true peak          chapter file: first / last sample")
+    for i, w in enumerate(wavs, 1):
+        tp, ld = None, None
+        if i in have:
+            r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", have[i], "-af", "ebur128=peak=true:framelog=quiet",
+                                "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
+            lf, pk = re.findall(r"I:\s+(-?\d+(?:\.\d+)?)\s+LUFS", r), re.findall(r"Peak:\s+(-?\d+(?:\.\d+)?)\s+dBFS", r)
+            ld, tp = (float(lf[-1]) if lf else None), (float(pk[-1]) if pk else None)
+        x = audio_samples(w)
+        edge = max(db(abs(x[0])), db(abs(x[-1])))
+        try:                                    # 16-bit PCM = made by the old chain (hard-clipped): the new files are float
+            wave.open(w).close()
+            problems.append(f"chapter {i}: made by the old 16-bit chain (its loud peaks were hard-clipped): run `tts` again")
+        except wave.Error:
+            pass
+        hot = tp is not None and tp > -1.0
+        print(f"  {i:>3}   {len(x) / 48000:6.1f} s   {ld if ld is not None else '?':>8} LUFS  "
+              f"{(f'{tp:+.1f} dBTP' + ('  HOT' if hot else '')) if tp is not None else '?':<16}"
+              f"  {db(abs(x[0])):6.1f} / {db(abs(x[-1])):6.1f} dBFS")
+        if edge > -60:
+            problems.append(f"chapter {i}: the file starts/ends on sound ({edge:.0f} dBFS): run `tts` again")
+    v = os.path.join(proj, "voiceover.wav")
+    y = audio_samples(v)
+    peak, clipped = float(np.abs(y).max()), int(np.sum(np.abs(y) >= 0.999))
+    print(f"voiceover.wav: {lufs(v)} LUFS, peak {db(peak):.1f} dBFS, clipped samples {clipped}, DC {float(y.mean()):+.5f}")
+    if clipped:
+        problems.append(f"voiceover.wav has {clipped} clipped samples: run `tts` again")
+    if peak > 0.9:
+        problems.append(f"voiceover.wav peaks at {db(peak):.1f} dBFS (no headroom for music and effects): run `tts` again")
+    if "--video" in args:
+        name = doc.get("name") or slug(doc["title"].title())
+        mp4 = os.path.join(proj, name + ".mp4")
+        if not os.path.exists(mp4):
+            die(f"{mp4} does not exist yet: run `build` first")
+        z = audio_samples(mp4)
+        zc = int(np.sum(np.abs(z) >= 0.999))
+        print(f"{name}.mp4 audio: peak {db(np.abs(z).max()):.1f} dBFS, clipped samples {zc}")
+        if zc:
+            problems.append(f"the rendered video clips {zc} samples: lower `music_volume` / `transition_volume` in documentary.json")
+    print("\n".join(["voice: OK, clean (no clipping, every chapter edge is silent, enough headroom)"] if not problems else
+                    ["voice: PROBLEMS"] + ["  - " + p for p in problems]))
+
+
 def cmd_doctor(args):
     ok = True
 
@@ -2385,22 +2473,18 @@ def cmd_doctor(args):
     except ImportError:
         has_numpy = False
     line(has_numpy, "numpy (sound of the vox intro)", "python -m pip install numpy")
-    try:
-        import faster_whisper  # noqa: F401
-        has_fw = True
-    except ImportError:
-        has_fw = False
-    line(has_fw, "faster-whisper (word timing fallback)",
-         "python -m pip install faster-whisper")
     why = mmsalign.available()
     line(not why, "MMS aligner (script-to-voice word timing: torch + torchaudio)",
          "python -m pip install torch torchaudio")
+    sh = mmsalign.shruti_available()
+    print(f"  {'OK  ' if not sh else 'optional'}  cactus-compute (Shruti: `timing` shows what the voice really says "
+          "where it does not read the script)" + ("" if not sh else "   -> python -m pip install cactus-compute"))
     print("all good" if ok else "fix the MISSING lines")
 
 
 COMMANDS = {"doctor": cmd_doctor, "new": cmd_new, "prompts": cmd_prompts, "take": cmd_take, "grab": cmd_grab,
             "pick": cmd_pick, "tts": cmd_tts, "narration": cmd_narration, "voices": cmd_voices, "music": cmd_music, "check": cmd_check,
-            "still": cmd_still, "build": cmd_build, "intro": cmd_intro, "clip": cmd_clip,
+            "still": cmd_still, "voicecheck": cmd_voicecheck, "build": cmd_build, "intro": cmd_intro, "clip": cmd_clip,
             "thumb": cmd_thumb, "master": cmd_master, "assets": cmd_assets, "meta": cmd_meta, "timing": cmd_timing}
 
 if __name__ == "__main__":

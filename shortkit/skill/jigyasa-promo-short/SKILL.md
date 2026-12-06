@@ -66,6 +66,8 @@ build, rename to `Final_Short_hi.mp4` / `Thumbnail_hi.jpg`, checks), except:
   unless the user asks for an English promo too.
 - `LOGO_CENTER = [960, 1780]` (= the prep anchor; never None here). `LOGO = "ai_verse_logo.png"`, `LOGO_SIZE = 190`.
 - Music: `TK music "<project>\short" auto` once the promo script is written: it picks the track that fits this mini-story's taste (FACTS `edit.md`, Music); check the printed taste fits. Never the dockit india\ tracks (banned; not in shortkit's library, the auto pick skips them).
+- Open on video: the first ~3.4 s are only clip rows (0.8-1.6 s each); `build` warns `hook: ...` otherwise. Keep
+  `HOOK_FX` unset (title slam-in, top shade, punch-in cuts in the hook).
 - `TITLE`: line 1 the subject (≤ 14 letters, "KAILASH" / "कैलाश"), line 2 this thread's Devanagari hook.
 - SHOTS sources are the PREP outputs: photos `"h02b"`, clips `"1"`, `"2"` ... A `pan` clip is one shot: `src_start 0`,
   `src_len` = its length (analyze may list false scene cuts inside a pan; the "crosses scene cut" warning for a

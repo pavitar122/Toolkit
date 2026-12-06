@@ -1,0 +1,150 @@
+/* English Unlocked Short: page CSS for the Remotion composition (remotion/src/Short.tsx).
+   build_short.py fills __THEME_VARS__ and __PATTERN_CSS__ from scripts/themes.py; the Baloo 2 faces come from remotion/src/fonts.tsx. */
+:root {
+__THEME_VARS__
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1920px; background: #000; overflow: hidden; }
+body { font-family: "Baloo 2", "Poppins", sans-serif; color: var(--text); }
+#stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+
+/* ---------- background (colours + pattern come from the theme) ---------- */
+#bg { position: absolute; inset: 0; background: linear-gradient(165deg, var(--bg1) 0%, var(--bg2) 55%, var(--bg3) 100%); overflow: hidden; }
+#bg .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: var(--blob-op); }
+#bg .b1 { width: 760px; height: 760px; left: -220px; top: 120px; background: var(--accent2); }
+#bg .b2 { width: 700px; height: 700px; right: -260px; top: 820px; background: var(--accent); opacity: calc(var(--blob-op) * .6); }
+#bg .b3 { width: 640px; height: 640px; left: 120px; bottom: -240px; background: var(--blob3); }
+#bg .pattern { position: absolute; inset: 0; }
+__PATTERN_CSS__
+#bg .vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 45%, var(--vignette) 100%); }
+
+/* ---------- HUD (channel pill + progress) ---------- */
+.hud { position: absolute; inset: 0; pointer-events: none; }
+#progress { position: absolute; left: 0; top: 0; height: 10px; width: 1080px; background: linear-gradient(90deg, var(--accent2), var(--accent));
+  transform-origin: left center; box-shadow: 0 0 22px var(--accent); }
+#pill { position: absolute; left: 50%; top: 176px; transform: translateX(-50%); display: flex; align-items: center; gap: 16px;
+  padding: 10px 32px 10px 12px; border-radius: 999px; background: var(--card);
+  border: 1.5px solid var(--card-border); backdrop-filter: blur(8px); white-space: nowrap; }
+#pill .logo { width: 58px; height: 58px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: var(--ink); font-weight: 800; font-size: 38px; display: flex; align-items: center; justify-content: center; line-height: 1; }
+#pill .name { font-family: "Poppins", sans-serif; font-size: 34px; font-weight: 800; letter-spacing: 5px; text-transform: uppercase; }
+#wotd, #wordtag { position: absolute; left: 0; width: 1080px; top: 274px; display: flex; justify-content: center; white-space: nowrap; }
+#wotd { font-family: "Poppins", sans-serif; font-weight: 800; font-size: 24px; letter-spacing: 9px; color: var(--accent); text-transform: uppercase; opacity: .9; }
+#wordtag { opacity: 0; }
+#wordtag span { font-family: "Poppins", sans-serif; font-weight: 800; font-size: 30px; letter-spacing: 2px; color: var(--ink);
+  background: var(--accent); padding: 4px 26px 6px; border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+
+/* ---------- scenes ---------- */
+.scene { position: absolute; left: 0; top: 350px; width: 1080px; height: 880px; }
+.inner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 0 70px; text-align: center; gap: 30px; }
+.glass { background: var(--card); border: 1.5px solid var(--card-border); border-radius: var(--radius);
+  box-shadow: 0 30px 80px var(--shadow), inset 0 1px 0 rgba(255,255,255,.25); backdrop-filter: blur(14px); }
+.label { font-family: "Poppins", sans-serif; font-weight: 800; font-size: 30px; letter-spacing: 10px; text-transform: uppercase; color: var(--accent2);
+  display: flex; align-items: center; gap: 22px; }
+.label::before, .label::after { content: ""; width: 60px; height: 3px; border-radius: 3px; background: currentColor; opacity: .6; }
+.label.warn { color: var(--bad); }
+.chip { display: inline-flex; align-items: center; gap: 14px; padding: 12px 34px; border-radius: 999px; font-weight: 800; font-size: 44px;
+  background: var(--accent); color: var(--ink); box-shadow: 0 10px 40px var(--shadow); }
+.grad { background: linear-gradient(90deg, var(--accent), var(--grad-mid) 55%, var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  /* background-clip:text only paints inside the box: Devanagari reph/matras (र्, ि, ु, ू) rise above and dip below
+     the line box and got cut off. Pad the box so the gradient covers them, then cancel the padding in layout. */
+  padding: .32em .14em; margin: -.32em -.14em; }
+.hook-sub, .note, .next, .ex-hi, .ex-en, .meaning-en, .lit-txt, .use-note { text-wrap: balance; }
+
+/* hook */
+.hook-kicker { font-size: 44px; font-weight: 700; color: var(--accent2); letter-spacing: 2px; }
+.hook-title { font-family: "Poppins", sans-serif; font-weight: 800; line-height: 1.02; letter-spacing: 2px; display: flex; flex-wrap: wrap;
+  justify-content: center; column-gap: 40px; max-width: 960px; }
+.hook-title .wd { display: inline-flex; white-space: nowrap; }
+.hook-title span.L { display: inline-block; filter: drop-shadow(0 10px 30px var(--shadow)); }
+.hook-line { width: 260px; height: 8px; border-radius: 8px; background: linear-gradient(90deg, var(--accent2), var(--accent)); }
+.hook-sub { font-size: 64px; font-weight: 800; line-height: 1.25; color: var(--text); text-shadow: var(--tshadow); }
+.hook-sub b { color: var(--accent); }
+
+/* intro */
+.word-card { padding: 56px 60px; width: 950px; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.word-big { font-family: "Poppins", sans-serif; font-weight: 800; line-height: 1.05; text-transform: lowercase; text-wrap: balance; }
+.pron { font-size: 66px; font-weight: 800; color: var(--accent); display: flex; align-items: center; gap: 18px; }
+.pron .spk { font-size: 50px; }
+.when { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 6px; }
+.when-tag { font-size: 40px; font-weight: 800; color: var(--accent); letter-spacing: .02em; }
+.when-txt { font-size: 56px; font-weight: 700; line-height: 1.3; color: var(--text); text-align: center; text-wrap: balance; }
+.when-txt b { color: var(--accent); }
+.when-tone { font-size: 36px; font-weight: 800; padding: 8px 26px; border-radius: 40px; border: 3px solid var(--accent); color: var(--accent); }
+.bars { display: flex; gap: 10px; align-items: center; height: 84px; }
+.bars i { display: block; width: 12px; height: 76px; border-radius: 8px; background: linear-gradient(var(--accent2), var(--accent)); transform-origin: center; transform: scaleY(.22); }
+
+/* meaning */
+.meaning-hi { font-size: 112px; font-weight: 800; line-height: 1.12; }
+.meaning-en { font-family: "Poppins", sans-serif; font-weight: 600; font-size: 38px; line-height: 1.4; color: var(--muted); max-width: 860px; }
+
+/* literal vs real meaning (phrases) */
+.lit { width: 950px; padding: 30px 40px; border-radius: calc(var(--radius) - 8px); display: flex; align-items: center; gap: 26px; text-align: left; }
+.lit .tag { flex: 0 0 auto; font-weight: 800; font-size: 30px; letter-spacing: 1px; white-space: nowrap; padding: 8px 18px; border-radius: 12px; }
+.lit-txt { font-size: 56px; font-weight: 800; line-height: 1.2; }
+.lit.no { background: var(--bad-bg); border: 2.5px dashed var(--bad); }
+.lit.no .tag { background: var(--bad); color: #fff; }
+.lit.no .lit-txt { opacity: .85; }
+.lit.yes { background: var(--good-bg); border: 2.5px solid var(--good); box-shadow: 0 0 50px var(--good-bg); }
+.lit.yes .tag { background: var(--good); color: #fff; }
+.lit.yes .lit-txt { font-size: 66px; color: var(--text); }
+
+/* usage (phrases) */
+.use-box { width: 950px; padding: 46px 44px; display: flex; flex-direction: column; align-items: center; gap: 26px; }
+.use-pattern { font-family: "Poppins", sans-serif; font-weight: 800; font-size: 54px; line-height: 1.3; }
+.use-pattern b { color: var(--ink); background: var(--accent); padding: 2px 16px; border-radius: 12px; }
+.forms { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
+.form { font-family: "Poppins", sans-serif; font-weight: 800; font-size: 40px; padding: 10px 26px; border-radius: 999px; border: 2px solid var(--accent2); color: var(--accent2); }
+.use-note { font-size: 46px; font-weight: 700; line-height: 1.3; color: var(--text); max-width: 900px; }
+.use-note b { color: var(--accent); }
+
+/* example */
+.ex-card { width: 950px; padding: 58px 56px 56px; display: flex; flex-direction: column; gap: 28px; align-items: center; }
+.ex-en { font-family: "Poppins", sans-serif; font-weight: 800; font-size: 62px; line-height: 1.25; }
+.ex-en mark { color: var(--accent); padding: 0 12px; border-radius: 12px; display: inline;
+  background: linear-gradient(var(--mark-bg), var(--mark-bg)) no-repeat left center / 0% 100%; box-shadow: inset 0 -7px 0 var(--accent);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.ex-rule { width: 120px; height: 5px; border-radius: 5px; background: var(--accent2); opacity: .8; }
+.ex-hi { font-size: 50px; font-weight: 500; line-height: 1.35; color: var(--muted); }
+
+/* mistake */
+.mk { width: 950px; padding: 34px 42px; display: flex; align-items: center; gap: 28px; text-align: left; border-radius: calc(var(--radius) - 8px); }
+.mk .ico { flex: 0 0 88px; width: 88px; height: 88px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 56px; font-weight: 800; color: #fff; }
+.mk .txt { font-family: "Poppins", sans-serif; font-weight: 800; font-size: 52px; line-height: 1.2; }
+.mk.bad { background: var(--bad-bg); border: 2.5px solid var(--bad); }
+.mk.bad .ico { background: var(--bad); }
+.mk.bad .txt s { text-decoration-thickness: 7px; text-decoration-color: var(--bad); }
+.mk.good { background: var(--good-bg); border: 2.5px solid var(--good); box-shadow: 0 0 50px var(--good-bg); }
+.mk.good .ico { background: var(--good); }
+.mk.good .txt b { color: var(--good); display: inline-block; }
+.note { font-size: 46px; font-weight: 700; line-height: 1.3; color: var(--text); max-width: 920px; }
+.note b { color: var(--accent); }
+
+/* synonyms / similar phrases */
+.syn-wrap { display: flex; flex-direction: column; gap: 26px; align-items: center; }
+.syn { position: relative; padding: 20px 56px; border-radius: 999px; font-family: "Poppins", sans-serif; font-weight: 800; font-size: 66px;
+  background: var(--card); border: 2px solid var(--card-border); color: var(--text); max-width: 950px; }
+.syn.long { font-size: 50px; padding: 18px 44px; }
+.syn.star { background: linear-gradient(90deg, var(--accent), var(--accent2)); color: var(--ink); border-color: transparent; box-shadow: 0 0 70px var(--accent); }
+.syn em { position: absolute; top: -22px; right: -14px; font-style: normal; font-size: 26px; letter-spacing: 3px; padding: 6px 16px;
+  border-radius: 999px; background: #ff2f6d; color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+
+/* outro */
+.cta-name { font-family: "Poppins", sans-serif; font-size: 92px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; line-height: 1.05; }
+.next { font-size: 56px; font-weight: 800; line-height: 1.3; }
+.next b { color: var(--accent); }
+.sub-btn { display: inline-flex; align-items: center; gap: 22px; padding: 26px 68px; border-radius: 26px; background: #ff0033; color: #fff; font-family: "Poppins", sans-serif;
+  font-weight: 800; font-size: 62px; letter-spacing: 2px; box-shadow: 0 18px 60px rgba(255,0,51,.45); }
+.bell { font-size: 70px; display: inline-block; transform-origin: 50% 0; }
+
+/* generic */
+.gen-title { font-size: 92px; font-weight: 800; line-height: 1.12; }
+.gen-body { font-size: 58px; font-weight: 700; line-height: 1.32; }
+
+/* ---------- captions (karaoke: upcoming words dim, the spoken word lights up) ---------- */
+#captions { position: absolute; left: 0; top: 1260px; width: 1080px; height: 300px; }
+.cap { position: absolute; left: 60px; right: 60px; top: 0; bottom: 0; display: flex; flex-wrap: wrap; justify-content: center; align-content: center;
+  gap: 0 20px; text-align: center; opacity: 0; }
+.cap .w { display: inline-block; font-size: 82px; font-weight: 800; line-height: 1.24; color: var(--cap-dim);
+  -webkit-text-stroke: 9px var(--cap-stroke); paint-order: stroke fill; text-shadow: 0 6px 22px rgba(0,0,0,.45); }

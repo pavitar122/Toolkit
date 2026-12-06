@@ -6,7 +6,8 @@ English Shorts come out exactly as before, Hindi Shorts get the royal gold look,
 
 ## Setup (once)
 1. Put this `shortkit` folder where it will stay (moving it later? just run setup again).
-2. Double-click **`setup.bat`**. It checks ffmpeg / Python packages / fonts (`doctor`) and installs the
+2. Double-click **`setup.bat`**. It downloads the missing music tracks (`fetch_music.py`: `assets\music` is not in
+   git, only its `library.json`), checks ffmpeg / Python packages / fonts / Remotion (`doctor`) and installs the
    kit's skills (jigyasa-facts-short, jigyasa-promo-short) for **Claude Code** and **Antigravity** (`install`).
    Open a new chat afterwards.
    (The old make-short skill is retired; the commands below still work from any agent that can run commands.)
@@ -33,6 +34,13 @@ Add words only when you want something specific:
 More ready-made prompts: `PROMPT.md`. Works the same in any agent that can run commands (paste `PROMPT.md`'s long
 prompt).
 
+## Many Shorts at once (jigyasa-facts-short batch mode)
+Make one empty folder per topic (`Kuldhara\`, `Point Nemo\`), open the folder that holds them and run
+`/jigyasa-facts-short` without a topic. Every empty folder gets its script, voiceover, shot plan and Flow master
+prompt. Make the assets in Flow (50 credits per topic), put each topic's downloads in its own `_flow\` folder, say
+`assets ready`, and every topic whose assets are in is edited. Folders with other files in them are left alone, and
+running it again continues a stopped batch. See what it would make: `python shortkit.py scan "<folder>"`.
+
 ## AI voiceover from a script (Gemini TTS, free)
 No recording? Write the narration and let Google's Gemini TTS read it (free tier of Google AI Studio).
 1. Once: make a free API key at https://aistudio.google.com/apikey and paste it into `shortkit\gemini_key.txt`
@@ -44,11 +52,11 @@ No recording? Write the narration and let Google's Gemini TTS read it (free tier
 
 | option | what |
 |---|---|
-| `--speaker Algenib` | another voice (`tts --voices` lists all 30; default `Charon`, informative) |
+| `--speaker Algenib` | another voice (`tts --voices` lists all 31; default `Bodi`, which only gemini-3.8-flash-tts has — `Charon`, informative, works on every model) |
 | `--style "calm, mysterious, slow"` | how to read it (default: cinematic Shorts storyteller, slightly fast) |
 | `--script my_text.txt` | a script with another name |
 | `--model gemini-2.5-flash-preview-tts` | force a model (default tries 3.8 flash TTS, 3.1 flash TTS preview, 2.5 flash TTS) |
-| `--fresh` | regenerate (results are cached in `_work	ts`, so re-runs cost no quota) |
+| `--fresh` | regenerate (results are cached in `_work\tts`, so re-runs cost no quota) |
 | `--force` | overwrite a voiceover .wav that tts did not make |
 
 Free-tier limits are small (a few requests per minute, a daily cap per model). tts waits on per-minute limits and
@@ -57,13 +65,18 @@ moves to the next model when one's daily quota is used up. A Short's script is n
 ## Folder layout
 ```
 shortkit\
-  setup.bat                          double-click once: doctor + install (Claude Code + Antigravity)
-  shortkit.py                        the tool (analyze / caps / build / verify / thumb / styles / music / tts / doctor / install)
+  setup.bat                          double-click once: fetch_music + doctor + install (Claude Code + Antigravity)
+  shortkit.py                        the tool (analyze / caps / build / verify / thumb / styles / music / tts / scan / doctor / install)
+  mmsalign.py, musictaste.py         word timing (MMS + Shruti) and music by taste (own copies: the kit is self-contained)
+  fetch_music.py                     downloads the tracks listed in assets\music\library.json that are missing
+  antigravity_note.md                tool mapping appended to the Antigravity copies of the skills
   skill\jigyasa-facts-short\ ...     the kit's skills (jigyasa-facts-short, jigyasa-promo-short);
                                      install copies it to Claude Code and Antigravity. Edit here, then run setup again
   RULES.md                           house style + content rules (English and Hindi)
+  remotion\                          the transitions (src\Transitions.tsx), rendered by the global Remotion install
   references\                        reference images: every look (styles\, style_gallery_*.jpg) and thumbnail
                                      layouts (thumbnails\, thumbnail_*.jpg); _bg*.jpg = their backgrounds
+  models\shruti\                     the Shruti model, downloaded on first use (not in git)
   PROMPT.md                          copy-paste prompts
   templates\short_config_template.py
   examples\shampoo_hindi_config.py   Hindi example (hindi_royal look, 125 s, 50 shots)
@@ -72,7 +85,8 @@ shortkit\
                                      library.json): MUSIC = <number | "mystery/Lost Frontier.mp3"> (see `shortkit.py music`)
   assets\fonts\                      Devanagari + Latin display fonts used by the looks
 ```
-Needs: Python 3 with `numpy pillow faster-whisper scenedetect torch torchaudio` (torch/torchaudio: MMS word timing), and `ffmpeg`/`ffprobe` on PATH (gyan.dev *full*
+Needs: Node 18+ (Remotion transitions; installed globally on first build), Python 3 with `numpy pillow scenedetect torch torchaudio` (torch/torchaudio: MMS word timing; `cactus-compute` too only for a
+voiceover without a script: the Shruti transcriber), and `ffmpeg`/`ffprobe` on PATH (gyan.dev *full*
 build: libass for English, libharfbuzz for Hindi). Windows fonts Impact, Arial Black, Nirmala UI.
 `python shortkit.py doctor` checks all of it.
 
@@ -106,6 +120,7 @@ python shortkit.py music   "<project>" 2         # use track 2 for this Short (t
 python shortkit.py tts     "<project>"           # voiceover_<lang>.wav from script_<lang>.txt (analyze does it too)
 python shortkit.py tts     --voices              # list the TTS voices
 python shortkit.py thumb   "<project>"           # Thumbnail.jpg in every layout (build runs it at the end)
+python shortkit.py scan    "<folder>"            # batch mode: empty folders = topics to make, started Shorts by stage
 python shortkit.py styles                       # list the looks + reference images
 python shortkit.py styles  "<project>"           # every look on this project's footage (_work/style_previews.jpg)
 python shortkit.py doctor                        # check the setup
@@ -118,14 +133,15 @@ python shortkit.py install                       # (re)install the skills for Cl
    - **Captions from the script**: when the voiceover has a script (made by tts, or `script_hindi.txt` next to
      `voiceover_hindi.wav`), the captions use the script's words, each force-aligned to the voice by the local MMS
      aligner (never skips a sentence, ~1 s per second of audio, one-time ~1.2 GB model download). Sentences the voice
-     may not say as written are printed as `check ...` lines. `--no-mms` uses Whisper's timings instead, `--no-script`
-     uses what Whisper heard. Without a script (or without torch) Whisper does the timing as before.
-   - The language comes from the file name (`voiceover_hindi.wav`), else it is detected from the first 30 s (Hindi is
-     often heard as Urdu; that is mapped to Hindi). Non-English narration uses the multilingual Whisper model
-     (`small`; `--whisper medium` for better Hindi) and the draft gets `STYLE_PRESET = "hindi_royal"`. The language is
-     remembered for later runs.
-   - **Skipped speech is repaired automatically**: long gaps that still contain speech are re-transcribed and the
-     recovered words are printed. Check them.
+     may not say as written are printed as `check ...` lines.
+   - **No Whisper.** Without a script (or with `--no-script`, or when the voice does not read the script) the voice is
+     transcribed by **Shruti** (Udgam Labs, Apache-2.0: Hindi / English / Hinglish, Devanagari with English words in
+     Latin; local CPU on the Cactus engine, `pip install cactus-compute`; the 29.5 MB model is downloaded on first use
+     into `shortkit\models\shruti\`; ~10 s for a Short; telemetry off). The text goes to `_work\shruti_transcript.txt`,
+     the MMS aligner times every word and a pause of >= 0.3 s ends a sentence. Check its spelling (numbers come as
+     words) and fix it with FIX / WORD_FIX.
+   - The language comes from `--lang`, the file name (`voiceover_hindi.wav`) or the script (Devanagari = Hindi), else
+     Hindi. Non-English narration gets `STYLE_PRESET = "hindi_royal"` in the draft. The language is remembered.
    - A clip whose watermark detection is weak falls back to the shared position (printed).
    - Re-running analyze keeps your config and refreshes the inventory; `--retranscribe` redoes the transcript.
 2. Fill in `short_config.py`; check captions with **caps**.
@@ -133,6 +149,17 @@ python shortkit.py install                       # (re)install the skills for Cl
    renders the changed shots (slow-motion ones first), runs the final pass, then **verify**: it must print
    `ALL CHECKS PASSED`. Then look at `_work\verify_sheet.jpg`, `verify_corner_prelogo.jpg` (✦ inside the green ring)
    and `verify_corner_final.jpg` (logo covers it). `--no-verify` skips the checks.
+   - **Transitions (Remotion).** `TRANSITIONS = "auto"` (default): every cut gets a transition, drawn by the globally
+     installed Remotion (4.0.530, the same install dockit uses; `remotion\src\Transitions.tsx`). Each shot segment is
+     rendered a few frames past its cut; Remotion draws only the transition moments (~10 frames per cut, the new shot
+     still starts exactly on its word) into `_work\transitions.mp4`, and ffmpeg joins them with the shots frame-exactly.
+     Transitions: `whip_left/right/up/down` (fast push with motion blur), `zoom_in`, `zoom_out`, `spin`, `wipe`, `iris`,
+     `blur`, `glitch`, `flash`, `punch` (zoom punch + flash). Picked automatically: `True` flash cuts get punch / flash,
+     cuts in the hook fast whips and zooms, the rest cycle all of them, never the same twice in a row. Zooms and spins
+     pivot on the logo, so an AI watermark stays under it. Choose one cut's transition by putting its name in the shot's
+     7th value (`(12.4, "img07", 0, 0, 1.0, 1.12, "iris")`, `"cut"` = hard cut); `TRANSITIONS = ["whip_left", "iris"]`
+     cycles only those; `TRANSITIONS = "cut"` = the old hard cuts with ffmpeg flashes (no Remotion). Unchanged
+     transitions are not re-rendered (a caption or music change costs nothing extra).
    - The final encode defaults to `ENCODE = "fast"` (x264 veryfast, CRF 16: looks the same, bigger file);
      `ENCODE = "best"` in the config or `build --best` is the old slow encode (smaller file, ~3x slower final pass).
 
@@ -156,7 +183,6 @@ same file is unchanged); its SHOTS / BREAK_AT / WORD_FIX times then need redoing
 | `classic` (English default) | Arial Black caps, white + black outline, spoken word yellow x1.12, KEY words red, 3 words/chunk | thin red `#E53935` | Impact white / red + subtitle |
 | `hindi_royal` (Hindi default) | Rozha One, ivory words, KEY words gold, spoken word bright gold x1.2, dark-brown stroke + soft shadow, 4 words/chunk, 23 chars | saffron→red glow, white head | Impact white / gold, no subtitle |
 | `royal` | same as hindi_royal, 3 words/chunk (English) | saffron glow | Impact white / gold |
-
 | `horror` | Khand caps, bone white, blood-red keywords, red glow on the spoken word | blood red glow | cold desaturated grade, dark-red flashes |
 | `mystery` | Sarpanch caps (Khand for Hindi), cyan neon spoken word, amber keywords | neon cyan | cool teal grade |
 | `mythology` | Rozha One (Amita for Hindi), cream, saffron keywords, glowing gold spoken word | diya (orange→gold) | warm grade |
@@ -175,6 +201,11 @@ per chunk automatically. Reference images of every look in English and Hindi: `r
 Any preset value can be overridden in the config: `CAPTION_MODE` (`"ass"` | `"image"`), `CAP_STYLE`
 (`"classic"` | `"royal_gold"`), `BAR_STYLE` (`"classic"` | `"saffron_glow"`), `CAP_SIZE`, `MAX_WORDS`, `MAX_CHARS`,
 `SUBTITLE`, `CAP_FONT_FILE`, `TITLE_SIZE`, `TITLE2_SIZE`, `TITLE_Y`.
+
+**Hook (first 3.4 s).** `HOOK_FX = "punch"` (default): each title line slams in (big → overshoot → settle, line 2 a
+beat after line 1) over a dark top shade (`HOOK_SHADE`, 0.62; 0 = none), then pushes in slowly; every cut that starts
+in the hook gets a punch-in zoom that snaps back in 0.3 s (`HOOK_PUNCH`, 0.12). `HOOK_FX = "plain"` = the old soft
+title. Open on video clips: build warns `hook: ...` when a shot in the first 3.4 s is a photo or holds > 1.8 s.
 **Hindi and other non-Latin scripts need `CAPTION_MODE = "image"`** (both royal presets have it): libass cannot shape
 Devanagari, so those captions are drawn word by word with ffmpeg `drawtext` (HarfBuzz) and overlaid.
 
@@ -229,7 +260,8 @@ CLIMAX = 31.84                                  # the climax / twist line (music
 SHOTS = [
   # (end_time, source_alias, src_start, src_len, zoom_from, zoom_to, flash)
     (0.92, "performing_final", 0.00, 0.92, 1.10, 1.00),
-    (3.64, "standing_mountain", 0, 0, 1.00, 1.12, True),     # photo: src values ignored; True = white flash
+    (3.64, "standing_mountain", 0, 0, 1.00, 1.12, True),     # photo: src values ignored; True = flash / punch cut
+                                                              # or a transition name: "iris", "whip_up", "cut" ...
     (None, "performing_final", 2.97, 1.02, 1.00, 1.10),       # last shot runs to the end and fades
 ]
 ```

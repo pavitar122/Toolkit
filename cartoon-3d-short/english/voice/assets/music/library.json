@@ -1,0 +1,48 @@
+{
+ "license": "Creative Commons: By Attribution 4.0 License - http://creativecommons.org/licenses/by/4.0/",
+ "source": "Kevin MacLeod (incompetech.com)",
+ "moods": {
+  "curious": [
+   {
+    "file": "curious/Investigations.mp3",
+    "title": "Investigations",
+    "length": "01:34",
+    "feel": "Humorous, Mysterious",
+    "credit": "\"Investigations\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Investigations.mp3"
+   },
+   {
+    "file": "curious/Sneaky Snitch.mp3",
+    "title": "Sneaky Snitch",
+    "length": "02:17",
+    "feel": "Bouncy, Dark, Humorous, Mysterious",
+    "credit": "\"Sneaky Snitch\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Sneaky%20Snitch.mp3"
+   },
+   {
+    "file": "curious/Marty Gots a Plan.mp3",
+    "title": "Marty Gots a Plan",
+    "length": "02:48",
+    "feel": "Humorous, Bouncy, Mysterious",
+    "credit": "\"Marty Gots a Plan\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Marty%20Gots%20a%20Plan.mp3"
+   },
+   {
+    "file": "curious/Doobly Doo.mp3",
+    "title": "Doobly Doo",
+    "length": "03:28",
+    "feel": "Bouncy, Bright, Relaxed",
+    "credit": "\"Doobly Doo\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Doobly%20Doo.mp3"
+   },
+   {
+    "file": "curious/Wallpaper.mp3",
+    "title": "Wallpaper",
+    "length": "03:40",
+    "feel": "Bouncy, Bright, Calming, Uplifting",
+    "credit": "\"Wallpaper\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Wallpaper.mp3"
+   }
+  ]
+ }
+}

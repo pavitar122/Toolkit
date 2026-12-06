@@ -13,7 +13,7 @@ This skill is shared with Claude Code and must give the same video here: follow 
   voice comes from the user's own AI Studio recordings. dockit has no API code and no keys: don't add any.
 - **Don't open Google Flow or AI Studio in the browser.** You write `master_prompt.md` and `narration.md`; the user
   runs them. Only if the user explicitly asks you to drive Flow, follow the Flow section of
-  `D:\Toolkit\antigravity_note.md` (one prompt at a time, stop at sign-in / CAPTCHA / throttling).
+  `D:\Toolkit\dockit\antigravity_flow_note.md` (one prompt at a time, stop at sign-in / CAPTCHA / throttling).
 - **No extra stops.** The only stops are the skill's own: Step 0 answers, the story + hook OK, the narration hand-off
   (`narration.md` only) that waits for **voice ready**, and the master-prompt hand-off (written after `DK timing` has
   transcribed the voice) that waits for **assets ready**. Don't make an implementation plan or a task list for the
@@ -31,8 +31,8 @@ This skill is shared with Claude Code and must give the same video here: follow 
   | command | time | wait |
   |---|---|---|
   | `doctor`, `new`, `narration`, `master`, `check`, `pick`, `thumb`, `meta`, `music --list` | seconds | 60000 |
-  | `tts` (trim + lay out the voice, then local Whisper word timing ~30 s per chapter) | 1–8 min | 120000, then check its log |
-  | `timing` (local Whisper transcript of every chapter, ~30 s per chapter; cached after) | 1–8 min | 120000, then check its log |
+  | `tts` (trim + lay out the voice, then MMS word timing ~1 s per second of audio) | 1–8 min | 120000, then check its log |
+  | `timing` (MMS word timing of every chapter, ~1 s per second of audio, Shruti for misread scenes; cached after) | 1–8 min | 120000, then check its log |
   | `assets` (unzip, paint out marks, review sheets) | 1–5 min | 120000, then check its log |
   | `still` (one call with every time) | 1–2 min | 180000 |
   | `build` (final: ~8–9 min of rendering per minute of video) | long | 10000, then check its log |
@@ -48,7 +48,7 @@ This skill is shared with Claude Code and must give the same video here: follow 
 |---|---|
 | read a guide / a file | `view_file` (read both guides once, at the start of Step 2) |
 | LOOK at an image, review sheet, still or thumbnail sheet | `view_file` on the `.jpg` (it shows you the image); really look before you pick or say it is fine |
-| show the user `look_sheet.jpg` / "send it as a file" | a Markdown image in your reply: `![look](file:///D:/Toolkit/dockit/skill/<skill>/references/look_sheet.jpg)` |
+| show the user `look_sheet.jpg` / "send it as a file" | a Markdown image in your reply: `![look](file:///D:/Toolkit/dockit/skill/jigyasa-documentary/references/<theme>/look_sheet.jpg)` |
 | "link it" (`narration.md`, `master_prompt.md`, the video) | a Markdown link with the full path: `[narration.md](file:///D:/Jigyasa/<project>/narration.md)` (use `/`, and `%20` for spaces) |
 | write / change `documentary.json` | your file-writing / file-editing tools. Keep it UTF-8 (no BOM) with the Hindi as real characters, not `\u` escapes. For a big change, rewrite the file whole. Then run `DK check` (it stops on broken JSON) |
 | research the topic | your web search / read-URL tools; keep only checkable facts, and note what is disputed |

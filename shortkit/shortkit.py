@@ -4,8 +4,8 @@
     python shortkit.py caps    <project>              print the caption chunks the config produces
     python shortkit.py build   <project> [--final]    render shots (cached, parallel) + final pass -> Final_Short.mp4
     python shortkit.py verify  <project>              lengths, loudness, frame sheet, logo-over-watermark strips
-    python shortkit.py thumb   <project> [--pick N] [--frame <s>] [--pos top|middle|bottom]
-                                                      Thumbnail.jpg (+ 3 options) from the rendered shots
+    python shortkit.py thumb   <project> [--layout <name>] [--frame <s>] [--pos top|middle|bottom]
+                                                      Thumbnail.jpg (+ every layout) from the rendered shots
     python shortkit.py styles  [<project>] [--render] list the looks (STYLE_PRESET) and their reference images;
                                                       <project>: every look on its footage; --render: references/
     python shortkit.py music   [<project> [<n|name|auto>]] [--preview]
@@ -14,17 +14,18 @@
     python shortkit.py tts     <project> [--speaker <voice>] [--style "..."] [--script <file>]
                                                       voiceover from script_hindi.txt / script_english.txt with
                                                       Gemini TTS (free AI Studio key in gemini_key.txt); --voices lists
+    python shortkit.py scan    [<folder>]             batch mode: empty folders = topics to make, started Shorts by stage
     python shortkit.py doctor                         check ffmpeg, Python packages and fonts
-    python shortkit.py install                        install the kit's skills for Claude Code
+    python shortkit.py install                        install the kit's skills for Claude Code and Antigravity
 
 Steps: analyze -> write short_config.py -> build (renders, then runs verify and thumb; --final = final pass only,
        --best = slow small-file encode, --no-verify, --no-thumb)
 Options for build/analyze:  --logo <file>   --music <n | file | name in assets/music>
-            for analyze:    --lang <code|auto> (default auto-detect; hi, en, ...)   --whisper <model>   --retranscribe
+            for analyze:    --lang <code|auto> (default: file name / script, else hi)   --retranscribe
                             --voice <word>  pick one of several voiceovers (e.g. --voice hindi)
                             --each          one Short per voiceover: sub-folders short_<lang>, Final_Short_<lang>.mp4
                             --speaker / --style  TTS voice when analyze makes the voiceover from a script
-                            --no-script     captions from what Whisper heard instead of the script
+                            --no-script     captions from what Shruti hears instead of the script
 A folder holding short_<lang> sub-projects runs caps/build/verify for every language.
 Everything that changes per Short lives in <project>/short_config.py (see README.md).
 """
@@ -41,9 +42,9 @@ for _s in (sys.stdout, sys.stderr):              # Hindi etc. in the Windows con
         pass
 
 KIT = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(KIT))
-import musictaste                                      # <toolkit>/musictaste.py: music by the taste of the script
-import mmsalign                                        # <toolkit>/mmsalign.py: script-to-voice word timing (MMS)
+sys.path.insert(0, KIT)
+import musictaste                                      # own copy (kit is self-contained): music by the taste of the script
+import mmsalign                                        # own copy (kit is self-contained): script-to-voice word timing (MMS)
 FPS = 30
 W, H = 1080, 1920
 VIDEO_OVERSCAN = 1.045          # hides black borders of AI clips
@@ -639,7 +640,7 @@ def cmd_analyze(proj):
         lang = name_lang(vfile)
         print(f"  language from the file name: {lang}   (--lang <code> to override)")
     if lang in (None, "", "auto"):
-        lang = detect_lang(vp)
+        lang = detect_lang(vp, proj)
     A["lang"] = lang
     print(f"== voiceover word timing (lang {lang})")
     A["voice"] = {"file": vfile, "dur": float(probe(vp)["format"]["duration"]), "sig": sig}
@@ -650,23 +651,25 @@ def cmd_analyze(proj):
         sc = None
     else:
         sc = voice_script(proj, vfile)
-        words = None
-        if sc and "--no-script" not in sys.argv and "--no-mms" not in sys.argv:
-            words = mms_words(vp, read_script(sc), os.path.basename(sc))
-    if words is None:
-        print(f"  transcribing with faster-whisper (lang {lang})")
-        words = transcribe(vp, lang)
-        words = fill_gaps(vp, words, lang)
-        if sc and "--no-script" not in sys.argv:
-            new, matched = align_script(words, read_script(sc))
-            if matched >= 0.4:
-                print(f"  captions use the script text of {os.path.basename(sc)} ({matched:.0%} of its words heard "
-                      "exactly; the rest timed between them). --no-script uses what Whisper heard")
-                words = new
-            else:
-                print(f"  {os.path.basename(sc)} matches the audio poorly ({matched:.0%}): captions use what Whisper heard")
-        json.dump(words, open(wj, "w", encoding="utf-8"), indent=0, ensure_ascii=False)
-    elif sc is not None or not os.path.exists(wj) or "--retranscribe" in sys.argv:     # fresh MMS timing
+        text = read_script(sc) if sc and "--no-script" not in sys.argv else None
+        if text:
+            print(f"  script: {os.path.basename(sc)}")
+        try:
+            r = mmsalign.time_voice(vp, text, lang, log=lambda m: print(m, flush=True))
+        except RuntimeError as e:
+            sys.exit(f"word timing failed: {e}"
+                     + ("" if text else "\n  or put the narration next to the voiceover as script_<language>.txt "
+                                         "(then only the aligner runs)"))
+        if r["source"] == "shruti":
+            open(os.path.join(wd, "shruti_transcript.txt"), "w", encoding="utf-8").write(r["transcript"] + "\n")
+            print(r"  captions = what Shruti heard (_work\shruti_transcript.txt): check the spelling, fix with FIX / WORD_FIX")
+            if sc and text:
+                print("  (fix the script or the voiceover if the voice really reads the script)")
+        for t, sent, c in r["weak"]:
+            print(f"  check {t:.1f}s (confidence {c:.0%}): the voice may not say \"{sent}\"")
+        if r["weak"]:
+            print(f"  {len(r['weak'])} sentence(s) to listen to: misread -> fix the voiceover, or WORD_FIX in short_config.py")
+        words = [[w, round(a, 2), round(b, 2)] for w, a, b, _ in r["words"]]
         json.dump(words, open(wj, "w", encoding="utf-8"), indent=0, ensure_ascii=False)
     with open(os.path.join(wd, "transcript.txt"), "w", encoding="utf-8") as f:
         line, t0 = [], None
@@ -697,7 +700,7 @@ def cmd_each(proj, voices):
     for v in voices:
         if v in have:
             continue
-        lang = name_lang(v) or detect_lang(os.path.join(proj, v))
+        lang = name_lang(v) or detect_lang(os.path.join(proj, v), proj)
         name = f"short_{lang}"
         if name in subs:                                  # two voiceovers in one language: name by file instead
             name = "short_" + re.sub(r"[^A-Za-z0-9]+", "_", os.path.splitext(v)[0]).strip("_").lower()
@@ -771,76 +774,16 @@ def prepare_logo(src, out, check):
     return {"src": src, "file": out, "mode": mode}
 
 
-_MODEL = {}
-
-
-def whisper(lang):
-    from faster_whisper import WhisperModel
-    name = cli_opt("--whisper") or ("small.en" if lang == "en" else "small")   # multilingual model for hi etc.
-    if name not in _MODEL:
-        _MODEL[name] = WhisperModel(name, device="cpu", compute_type="int8")
-    return _MODEL[name]
-
-
-def detect_lang(path):
-    """Language of the first 30 s of the voiceover (multilingual Whisper). Hindi narration is often reported as
-    Urdu (same speech, different script), so 'ur' becomes 'hi'. Falls back to 'en'; --lang overrides."""
-    try:
-        _, info = whisper("auto").transcribe(decode_audio(path)[: 30 * 16000], beam_size=1)
-        lang = "hi" if info.language == "ur" else info.language
-        print(f"  detected language: {info.language} ({info.language_probability:.0%})"
-              + (" -> hi (Devanagari captions)" if info.language == "ur" else "") + "   override with --lang <code>")
+def detect_lang(path, proj=None):
+    """Language of a voiceover: its's script (Devanagari -> hi, else en), else hi (the kit's main
+    language). --lang <code> or a language word in the file name (voiceover_english.wav) override it."""
+    sc = voice_script(proj, os.path.basename(path)) if proj else None
+    if sc:
+        lang = script_lang(read_script(sc))
+        print(f"  language from {os.path.basename(sc)}: {lang}   (--lang <code> to override)")
         return lang
-    except Exception as e:
-        print(f"  language detection failed ({e}); using en. Pass --lang hi for Hindi")
-        return "en"
-
-
-def transcribe(path, lang="en"):
-    model = whisper(lang)
-    try:
-        segs, _ = model.transcribe(path, word_timestamps=True, beam_size=5, language=lang)
-        segs = list(segs)
-    except Exception:
-        segs, _ = model.transcribe(decode_audio(path), word_timestamps=True, beam_size=5, language=lang)
-        segs = list(segs)
-    return [[w.word.strip(), round(w.start, 2), round(w.end, 2)] for s in segs for w in s.words if w.word.strip()]
-
-
-def fill_gaps(path, words, lang, min_gap=1.2, min_voiced=0.6):
-    """Whisper sometimes skips whole sentences (it did twice in the Hindi Shampoo voiceover). Find long gaps between
-    words that still contain speech, re-transcribe just that stretch without previous-text conditioning, and insert
-    the words found inside the gap. Prints what it recovered so the captions can be checked."""
-    sr, hop = 16000, 800                                   # 50 ms frames
-    a = decode_audio(path, sr)
-    rms = np.sqrt(np.mean(a[: len(a) // hop * hop].reshape(-1, hop) ** 2, axis=1) + 1e-12)
-    db = 20 * np.log10(rms)
-    thr = np.percentile(db, 95) - 30                       # speech = within 30 dB of the loud parts
-    dur = len(a) / sr
-    edges = [(0.0, words[0][1] if words else dur)] + [(words[i][2], words[i + 1][1]) for i in range(len(words) - 1)] \
-        + [(words[-1][2] if words else 0.0, dur)]
-    out, fixed = list(words), 0
-    for g0, g1 in edges:
-        if g1 - g0 < min_gap:
-            continue
-        voiced = (db[int(g0 * sr / hop): int(g1 * sr / hop)] > thr).sum() * hop / sr
-        if voiced < min_voiced:
-            continue
-        s0, s1 = max(0.0, g0 - 0.3), min(dur, g1 + 0.3)
-        segs, _ = whisper(lang).transcribe(a[int(s0 * sr): int(s1 * sr)], language=lang, word_timestamps=True,
-                                           beam_size=5, vad_filter=False, condition_on_previous_text=False)
-        new = [[w.word.strip(), round(w.start + s0, 2), round(w.end + s0, 2)] for s in segs for w in s.words
-               if w.word.strip() and g0 - 0.05 <= w.start + s0 < g1 - 0.05]
-        if new:
-            print(f"  gap {g0:.2f}-{g1:.2f}s ({voiced:.1f}s of speech): recovered {len(new)} words: "
-                  + " ".join(w[0] for w in new))
-            out += new; fixed += len(new)
-        else:
-            print(f"  gap {g0:.2f}-{g1:.2f}s has {voiced:.1f}s of sound but no words were recovered - check it")
-    out.sort(key=lambda w: w[1])
-    if fixed:
-        print(f"  {fixed} words recovered in skipped stretches: check them in transcript.txt")
-    return out
+    print("  language unknown (no script, no language word in the file name): using hi. Pass --lang en for English")
+    return "hi"
 
 
 def music_profile(path):
@@ -923,82 +866,6 @@ def inventory_text(A):
 
 def print_inventory(A):
     print("\n" + inventory_text(A))
-
-
-def norm_word(w):
-    return re.sub(r"[^\wऀ-ॿ]", "", w).lower()
-
-
-def align_script(words, text):
-    """Captions from the script instead of Whisper's spelling: the script's words get the timings of the transcript.
-    Words that match exactly are anchors; the script words between two anchors share the time Whisper heard there
-    (by length). Returns (new words, fraction of the script that matched the audio exactly)."""
-    import difflib
-    sw = [w.replace("॥", ".").replace("।", ".") for w in text.split()]    # house style: sentences end with "."
-    a, b = [norm_word(w[0]) for w in words], [norm_word(w) for w in sw]
-    sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
-    out = []
-    for tag, i0, i1, j0, j1 in sm.get_opcodes():
-        if tag == "equal":
-            out += [[sw[j], words[i][1], words[i][2]] for i, j in zip(range(i0, i1), range(j0, j1))]
-            continue
-        if j0 == j1:                                   # Whisper heard words the script does not have: drop them
-            continue
-        if i0 < i1:
-            t0, t1 = words[i0][1], words[i1 - 1][2]
-        else:                                          # nothing heard here: squeeze into the pause around it
-            t0 = words[i0 - 1][2] if i0 else 0.0
-            t1 = words[i0][1] if i0 < len(words) else t0 + 0.3 * (j1 - j0)
-            if t1 - t0 < 0.08 * (j1 - j0):
-                t1 = t0 + 0.08 * (j1 - j0)
-        lens = [max(1, len(norm_word(w))) for w in sw[j0:j1]]
-        t, step = t0, (t1 - t0) / sum(lens)
-        for w, n in zip(sw[j0:j1], lens):
-            out.append([w, round(t, 2), round(t + n * step, 2)])
-            t += n * step
-    for k in range(1, len(out)):                       # keep the timeline monotonic
-        if out[k][1] < out[k - 1][1]:
-            out[k][1] = out[k - 1][1]
-        out[k][2] = max(out[k][2], out[k][1] + 0.01)
-    matched = sum(n for *_, n in sm.get_matching_blocks()) / max(1, len(b))
-    return out, matched
-
-
-MMS_MIN = 0.5          # whole voiceover: read from this script ~0.85-0.95, another text ~0.4 (measured)
-
-
-def mms_words(path, text, name):
-    """Captions = the script's words, each force-aligned to the voice by the MMS aligner (local CPU, never skips a
-    sentence). None when the aligner can't run or the voice doesn't read this script -> Whisper is used instead."""
-    why = mmsalign.available()
-    if why:
-        print(f"  MMS aligner not available ({why}): using Whisper")
-        return None
-    sw = [w.replace("॥", ".").replace("।", ".") for w in text.split()]    # house style: sentences end with "."
-    print(f"  aligning {name} to the voice (MMS forced alignment) ...", flush=True)
-    try:
-        res, _ = mmsalign.align_tokens(path, sw, engine="mms", verbose=False)
-    except Exception as e:  # noqa: BLE001
-        print(f"  MMS alignment failed ({e}): using Whisper")
-        return None
-    conf = sum(r[3] for r in res) / max(1, len(res))
-    if conf < MMS_MIN:
-        print(f"  {name} matches the voice poorly (aligner confidence {conf:.0%}): using Whisper")
-        return None
-    print(f"  captions use the script text of {name}, every word timed to the voice by MMS (confidence {conf:.0%}). "
-          "--no-mms uses Whisper")
-    sent, low = [], 0                                  # sentences the voice may not say as written
-    for w, s, e, c in res:
-        sent.append((w, s, c))
-        if w[-1:] in ".!?" or w is res[-1][0]:
-            m = sum(x[2] for x in sent) / len(sent)
-            if m < 0.6:
-                low += 1
-                print(f"  check {sent[0][1]:.1f}s (confidence {m:.0%}): the voice may not say \"{' '.join(x[0] for x in sent)}\"")
-            sent = []
-    if low:
-        print(f"  {low} sentence(s) to listen to: misread -> fix the voiceover, or WORD_FIX in short_config.py")
-    return [[w, round(s, 2), round(e, 2)] for w, s, e, _ in res]
 
 
 def voice_script(proj, vfile):
@@ -1122,8 +989,10 @@ def build_ass(proj, cfg, A, path):
             pop = "{\\fscx70\\fscy70\\t(0,90,\\fscx100\\fscy100)}" if wi == 0 else ""
             ev.append(f"Dialogue: 1,{ts(s)},{ts(e)},Cap,,0,0,0,,{{\\pos(540,{y})}}{pop}" + " ".join(parts))
     l1, l2 = cfg.TITLE
+    pop = ("{\\fad(0,250)\\fscx155\\fscy155\\t(0,260,0.5,\\fscx100\\fscy100)}" if hook_fx(cfg)
+           else "{\\fad(0,250)\\fscx80\\fscy80\\t(0,150,\\fscx100\\fscy100)}")
     title = [
-        "Dialogue: 2,0:00:00.00,0:00:03.40,Title,,0,0,0,,{\\fad(0,250)\\fscx80\\fscy80\\t(0,150,\\fscx100\\fscy100)}"
+        f"Dialogue: 2,0:00:00.00,0:00:03.40,Title,,0,0,0,,{pop}"
         f"{l1}\\N{{\\c&H003B3BFF&}}{l2}",
         f"Dialogue: 2,0:00:00.00,0:00:03.40,Sub,,0,0,0,,{{\\fad(200,250)}}{getattr(cfg, 'SUBTITLE', '')}",
     ]
@@ -1195,9 +1064,14 @@ def expand_shots(cfg, A):
     out, t = [], 0.0
     for i, sh in enumerate(cfg.SHOTS):
         end, src, ss, sl, z0, z1 = sh[:6]
-        flash = sh[6] if len(sh) > 6 else False
+        fx = sh[6] if len(sh) > 6 else False                # True = flash cut, or a transition name ("iris")
+        flash, trans = (False, fx) if isinstance(fx, str) else (bool(fx), None)
+        if trans and trans not in TRANSITIONS_ALL + ("flash", "punch", "cut"):
+            sys.exit(f"shot {i}: unknown transition {trans!r}; choose from {', '.join(TRANSITIONS_ALL)}, flash, punch, cut")
+        flash = flash or trans in ("flash", "punch")
         end = total if (end is None or i == len(cfg.SHOTS) - 1) else end
-        out.append(dict(i=i, o0=round(t, 3), o1=round(end, 3), src=src, ss=ss, sl=sl, z0=z0, z1=z1, flash=flash))
+        out.append(dict(i=i, o0=round(t, 3), o1=round(end, 3), src=src, ss=ss, sl=sl, z0=z0, z1=z1, flash=flash,
+                        trans=trans))
         t = end
     return out
 
@@ -1234,14 +1108,32 @@ def check_shots(shots, A):
             used.append((s["src"], 0, 99))
         else:
             warn.append(f"shot {s['i']}: unknown source {s['src']}")
+    hook = [s for s in shots if s["o0"] < HOOK_LEN - 0.3]  # the hook: open on moving footage, cut fast
+    if A["clips"] and hook:
+        if hook[0]["src"] not in A["clips"]:
+            warn.append(f"hook: shot 0 is the photo {hook[0]['src']}; open the Short on a video clip")
+        stills = [s["i"] for s in hook if s["src"] not in A["clips"]]
+        if len(stills) > 1:
+            warn.append(f"hook: shots {stills} in the first {HOOK_LEN} s are photos; use clips there")
+        for s in hook[:-1] if len(hook) > 1 else []:
+            if s["o1"] - s["o0"] > 1.8:
+                warn.append(f"hook: shot {s['i']} holds {s['o1'] - s['o0']:.2f}s (cut every 0.8-1.6 s in the hook)")
     if sum(s["flash"] for s in shots) not in range(4, 7):
         warn.append(f"{sum(s['flash'] for s in shots)} flashes (house style ~5)")
     return warn
 
 
-def shot_cmd(proj, s, cfg, A, out, last):
-    nfr = round(s["o1"] * FPS) - round(s["o0"] * FPS)       # cumulative rounding: no drift against the voice
+def shot_frames(s):
+    return round(s["o1"] * FPS) - round(s["o0"] * FPS)       # cumulative rounding: no drift against the voice
+
+
+def shot_cmd(proj, s, cfg, A, out, last, tail=0, rm=False):
+    """ffmpeg command for one shot segment. tail > 0 (Remotion transitions): the segment runs `tail` frames past
+    its cut so it can stay under the next shot's transition, the zoom holds its end value there. rm: Remotion joins
+    the shots, so it draws the flash cuts too."""
+    nfr = shot_frames(s)
     dur = round(nfr / FPS, 4)
+    ext = tail / FPS
     z0, z1 = s["z0"], s["z1"]
     if s["src"] in A["clips"]:
         c = A["clips"][s["src"]]
@@ -1250,32 +1142,191 @@ def shot_cmd(proj, s, cfg, A, out, last):
         speed = sl / dur
         timing = f"setpts=(PTS-STARTPTS)/{speed:.4f},"
         timing += ("minterpolate=fps=30:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1," if speed < 0.85 else "fps=30,")
-        if s["ss"] + sl + 0.1 > c["dur"]:                  # source runs out at the clip end: hold the last frame
+        sl_all = sl + ext * speed
+        if s["ss"] + sl_all + 0.1 > c["dur"]:              # source runs out at the clip end: hold the last frame
             inp = ["-ss", f"{s['ss']:.3f}", "-i", os.path.join(proj, c["file"])]
-            timing += f"tpad=stop_mode=clone:stop_duration={dur + 1.0:.2f},"
+            timing += f"tpad=stop_mode=clone:stop_duration={dur + ext + 1.0:.2f},"
         else:
-            inp = ["-ss", f"{s['ss']:.3f}", "-t", f"{sl + 0.1:.3f}", "-i", os.path.join(proj, c["file"])]
+            inp = ["-ss", f"{s['ss']:.3f}", "-t", f"{sl_all + 0.1:.3f}", "-i", os.path.join(proj, c["file"])]
     else:
         p = A["photos"][s["src"]]
         W0, H0, px, py, ox, oy = geometry(p, "photo", cfg, A)
         timing = ""
-        inp = ["-loop", "1", "-framerate", str(FPS), "-t", f"{dur + 0.1:.3f}", "-i", os.path.join(proj, p["file"])]
+        inp = ["-loop", "1", "-framerate", str(FPS), "-t", f"{dur + ext + 0.1:.3f}", "-i", os.path.join(proj, p["file"])]
     # Ken Burns via perspective (sub-pixel, per frame). The output shows the base-image region of size
     # (W/z, H/z) placed so the watermark (px,py) always lands on (ox,oy) - right under the logo.
-    Z = f"({z0}+({z1}-{z0})*in/{FPS}/{dur})"
+    prog = f"min(in/{FPS}/{dur},1)" if tail else f"in/{FPS}/{dur}"
+    Z = f"({z0}+({z1}-{z0})*{prog})"
+    punch = getattr(cfg, "HOOK_PUNCH", 0.12) if hook_fx(cfg) and s["o0"] < HOOK_LEN - 0.2 else 0
+    if punch:                                              # hook cut: starts zoomed in, snaps back in 0.3 s
+        Z = f"({Z}+{punch}*pow(max(0,1-in/{FPS}/0.3),2))"
     X0, Y0 = f"({px}-{ox}/{Z})", f"({py}-{oy}/{Z})"
     X1, Y1 = f"({X0}+{W}/{Z})", f"({Y0}+{H}/{Z})"
     vf = (f"{timing}scale={W0}:{H0}:flags=bicubic,setsar=1,"
           f"perspective=x0='{X0}':y0='{Y0}':x1='{X1}':y1='{Y0}':x2='{X0}':y2='{Y1}':x3='{X1}':y3='{Y1}'"
           f":interpolation=cubic:sense=source:eval=frame,scale={W}:{H}:flags=bicubic,setsar=1,"
           f"{getattr(cfg, 'GRADE', GRADE)}")
-    if s["flash"]:
+    if s["flash"] and not (rm and s["i"] > 0):              # Remotion draws the cuts' flashes (rm)
         vf += f",fade=t=in:st=0:d=0.18:color={getattr(cfg, 'FLASH_COLOR', 'white')}"
     if last:
         vf += f",fade=t=out:st={dur - FADE_OUT:.2f}:d={FADE_OUT}"
     vf += ",scale=out_range=tv,format=yuv420p"
-    return inp + ["-vf", vf, "-frames:v", str(nfr), "-r", str(FPS), "-an",
+    return inp + ["-vf", vf, "-frames:v", str(nfr + tail), "-r", str(FPS), "-an",
                   "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", out]     # intermediate: quick, near-lossless
+
+
+# ---------------------------------------------------------------- transitions (Remotion)
+# TRANSITIONS = "auto" (default): the shots are joined by the globally installed Remotion (remotion/src/Transitions.tsx)
+# with a different transition at every cut; "cut": the old hard cuts + ffmpeg flashes (no Remotion);
+# a list (["whip_left", "zoom_in", "iris"]): cycle these. A shot's 7th SHOTS value may name its own transition.
+TRANSITIONS_ALL = ("whip_left", "zoom_in", "wipe", "spin", "whip_up", "iris", "blur", "zoom_out", "glitch",
+                   "whip_right", "whip_down")
+HOOK_TRANS = ("whip_left", "zoom_in", "whip_up", "spin", "whip_right")      # fast ones for the first seconds
+TRANS_FRAMES = {"whip": 8, "zoom_in": 10, "zoom_out": 10, "spin": 11, "wipe": 10, "iris": 12, "blur": 12,
+                "glitch": 7, "flash": 6, "punch": 9}
+TAIL = 12                      # extra frames rendered after every shot's cut (the longest transition)
+REMOTION_VERSION = "4.0.530"   # the global install dockit uses too (npm install -g)
+REMOTION_PACKAGES = [f"{p}@{REMOTION_VERSION}" for p in ("@remotion/cli", "@remotion/bundler", "@remotion/renderer",
+                                                         "remotion")] + ["react@18.3.1", "react-dom@18.3.1"]
+REMOTION_DIR = os.path.join(KIT, "remotion")
+_NPM = []
+
+
+def remotion_mode(cfg):
+    v = getattr(cfg, "TRANSITIONS", "auto")
+    return v not in (None, False, "cut", "none")
+
+
+def remotion_paths():
+    """Global Remotion (npm root -g) -> dict(cli, renderer, browser, modules) or None when npm is missing."""
+    if not _NPM:
+        r = subprocess.run("npm root -g", shell=True, capture_output=True, text=True) if shutil.which("npm") else None
+        _NPM.append(r.stdout.strip() if r and r.returncode == 0 and r.stdout.strip() else None)
+    g = _NPM[0]
+    if not g:
+        return None
+    rn = os.path.join(g, "@remotion", "renderer")
+    return {"modules": g, "cli": os.path.join(g, "@remotion", "cli", "remotion-cli.js"), "renderer": rn,
+            "browser": os.path.join(rn, "node_modules", ".remotion", "chrome-headless-shell", "win64",
+                                    "chrome-headless-shell-win64", "chrome-headless-shell.exe")}
+
+
+def remotion_missing():
+    """What stops a Remotion render here ('' = ready). Installs the missing global packages / Chrome once."""
+    p = remotion_paths()
+    if not p:
+        return "npm is not on PATH (install Node 18+)"
+    wrong = []
+    for spec in REMOTION_PACKAGES:
+        name, want = spec.rsplit("@", 1)
+        try:
+            have = json.load(open(os.path.join(p["modules"], *name.split("/"), "package.json"), encoding="utf-8"))
+        except (OSError, ValueError):
+            have = {}
+        if have.get("version") != want:
+            wrong.append(spec)
+    if wrong:
+        print(f"installing Remotion {REMOTION_VERSION} globally (first run): {' '.join(wrong)}", flush=True)
+        if subprocess.run("npm install -g --no-audit --no-fund " + " ".join(wrong), shell=True).returncode:
+            return "npm install -g failed"
+    if not os.path.exists(p["browser"]):
+        print("downloading Chrome Headless Shell for Remotion (first run) ...", flush=True)
+        subprocess.run(["node", p["cli"], "browser", "ensure"], cwd=p["renderer"])
+        if not os.path.exists(p["browser"]):
+            return f"Chrome Headless Shell is not at {p['browser']}"
+    return ""
+
+
+def plan_transitions(shots, cfg):
+    """One transition per cut -> [None, {type, frames, color}, ...] (shot 0 has none). Flash cuts get punch / flash,
+    cuts in the hook fast whips and zooms, the rest cycles TRANSITIONS_ALL (or the config's list), never the same
+    twice in a row. A transition takes at most 40 % of the shot it brings in and 60 % of the one it covers."""
+    mode = getattr(cfg, "TRANSITIONS", "auto")
+    cycle = list(mode) if isinstance(mode, (list, tuple)) else list(TRANSITIONS_ALL)
+    color = getattr(cfg, "FLASH_COLOR", "white")
+    out, prev, k, h = [None], None, 0, 0
+    for a, s in zip(shots, shots[1:]):
+        t = s["trans"]
+        if not t:
+            if s["flash"]:
+                t = "flash" if prev == "punch" else "punch"
+            elif s["o0"] < HOOK_LEN:
+                t = HOOK_TRANS[h % len(HOOK_TRANS)]; h += 1
+            else:
+                t = cycle[k % len(cycle)]; k += 1
+                if t == prev and len(cycle) > 1:
+                    t = cycle[k % len(cycle)]; k += 1
+        prev = t
+        if t == "cut":
+            out.append(None); continue
+        n = TRANS_FRAMES.get("whip" if t.startswith("whip") else t, 10)
+        n = max(4, min(n, TAIL, int(shot_frames(s) * 0.4), int(shot_frames(a) * 0.6)))
+        out.append({"type": t, "frames": n, "color": color})
+    return out
+
+
+def render_transitions(proj, cfg, A, shots, segs, trans, total, video):
+    """Transitions -> video.mp4 (no audio). Remotion renders only the transition windows, back to back
+    (_work/transitions.mp4: window i = shot i-1's tail under shot i coming in, from the cut, trans[i] frames long);
+    ffmpeg then joins shot bodies and windows frame-exactly. The windows are re-rendered only when they change."""
+    wd = work_dir(proj)
+    wins, pieces, off = [], [], 0
+    for i, (s, seg) in enumerate(zip(shots, segs)):
+        t = trans[i]
+        if t:
+            wins.append({"a": os.path.basename(segs[i - 1]), "aFrom": shot_frames(shots[i - 1]),
+                         "b": os.path.basename(seg), "enter": t})
+            pieces.append(("w", off, off + t["frames"]))
+            off += t["frames"]
+        pieces.append((i, t["frames"] if t else 0, shot_frames(s)))
+    props = {"fps": FPS, "width": W, "height": H, "durationInFrames": off,
+             "origin": [round(v, 1) for v in A["_logo_center"]], "windows": wins}
+    comp = "".join(open(os.path.join(REMOTION_DIR, "src", f), encoding="utf-8").read()
+                   for f in sorted(os.listdir(os.path.join(REMOTION_DIR, "src"))))
+    key = hashlib.md5((json.dumps(props, sort_keys=True) + comp).encode("utf-8")).hexdigest()
+    twin, stamp = os.path.join(wd, "transitions.mp4"), os.path.join(wd, "transitions.txt")
+    names = [t["type"] for t in trans if t]
+    print(f"transitions: {len(names)} cuts, {off} frames drawn by Remotion - "
+          + ", ".join(f"{n} x{names.count(n)}" for n in sorted(set(names))), flush=True)
+    if wins and not (os.path.exists(twin) and os.path.exists(stamp) and open(stamp).read() == key):
+        pp = os.path.join(wd, "remotion_props.json")
+        json.dump(props, open(pp, "w", encoding="utf-8"), indent=1)
+        p = remotion_paths()
+        env = dict(os.environ, NODE_PATH=os.pathsep.join(x for x in (p["modules"], os.environ.get("NODE_PATH")) if x))
+        tmp = os.path.join(wd, "transitions_tmp.mp4")
+        r = subprocess.run(["node", p["cli"], "render", "src/index.ts", "Windows", tmp, f"--props={pp}",
+                            f"--public-dir={os.path.join(wd, 'seg')}", "--codec=h264", "--crf=14", "--muted",
+                            "--gl=angle", f"--browser-executable={p['browser']}", "--log=error"],
+                           cwd=REMOTION_DIR, env=env, stdout=subprocess.DEVNULL)
+        if r.returncode or not os.path.exists(tmp):
+            sys.exit("Remotion render failed (see above). TRANSITIONS = \"cut\" in short_config.py builds without it")
+        os.replace(tmp, twin)
+        open(stamp, "w").write(key)
+    elif wins:
+        print("  windows unchanged: reusing _work/transitions.mp4")
+    # join: shot 0 body, window 1, shot 1 body (after its window), window 2, ...
+    inp, fc, labels = [], [], []
+    for i, seg in enumerate(segs):
+        inp += ["-i", os.path.relpath(seg, wd)]
+    nw = sum(1 for x in pieces if x[0] == "w")
+    if nw:
+        inp += ["-i", "transitions.mp4"]
+        fc.append(f"[{len(segs)}:v]split={nw}" + "".join(f"[tw{k}]" for k in range(nw)))
+    k = 0
+    for n, (src, a, b) in enumerate(pieces):
+        lab = f"[p{n}]"
+        if src == "w":
+            fc.append(f"[tw{k}]trim=start_frame={a}:end_frame={b},setpts=PTS-STARTPTS,format=yuv420p,setsar=1{lab}")
+            k += 1
+        else:
+            fc.append(f"[{src}:v]trim=start_frame={a}:end_frame={b},setpts=PTS-STARTPTS,format=yuv420p,setsar=1{lab}")
+        labels.append(lab)
+    fc.append("".join(labels) + f"concat=n={len(labels)}:v=1:a=0[v]")
+    script = os.path.join(wd, "join_filter.txt")
+    open(script, "w", encoding="utf-8").write(";\n".join(fc))
+    run(inp + ["-/filter_complex", "join_filter.txt", "-map", "[v]", "-r", str(FPS),
+               "-frames:v", str(round(total * FPS)), "-c:v", "libx264", "-preset", "veryfast", "-crf", "14",
+               "-pix_fmt", "yuv420p", "video.mp4"], cwd=wd)
 
 
 # ---------------------------------------------------------------- build
@@ -1301,14 +1352,22 @@ def cmd_build(proj):
     shots = expand_shots(cfg, A)
     for w in check_shots(shots, A):
         print("WARN", w)
+    rm = remotion_mode(cfg)
+    if rm:
+        why = remotion_missing()
+        if why:
+            print(f"WARN transitions need Remotion ({why}): building with hard cuts")
+            rm = False
+    trans = plan_transitions(shots, cfg) if rm else None
+    tails = [TAIL if rm and i + 1 < len(shots) and trans[i + 1] else 0 for i in range(len(shots))]
     segs, jobs = [], []
     for s in shots:
         last = s["i"] == len(shots) - 1
-        key = json.dumps(shot_cmd(proj, s, cfg, A, "OUT", last)[:-1])       # cache key = the exact ffmpeg command
+        key = json.dumps(shot_cmd(proj, s, cfg, A, "OUT", last, tails[s["i"]], rm)[:-1])   # cache key = the ffmpeg command
         out = os.path.join(seg, f"s{s['i']:02d}_{hashlib.md5(key.encode()).hexdigest()[:8]}.mp4")
         segs.append(out)
         if not os.path.exists(out):
-            jobs.append((s, out, last))
+            jobs.append((s, out, last, tails[s["i"]]))
     if "--final" in sys.argv and jobs:
         print(f"--final: {len(jobs)} shots changed, rendering them anyway")
     keep = set(segs)
@@ -1317,9 +1376,9 @@ def cmd_build(proj):
             os.remove(os.path.join(seg, f))
 
     def job(j):
-        s, out, last = j
+        s, out, last, tail = j
         tmp = out + ".tmp.mp4"
-        run(shot_cmd(proj, s, cfg, A, tmp, last))
+        run(shot_cmd(proj, s, cfg, A, tmp, last, tail, rm))
         os.replace(tmp, out)
         print(f"  shot {s['i']:02d} {s['src']:<22} {s['o1'] - s['o0']:.2f}s done", flush=True)
 
@@ -1333,11 +1392,14 @@ def cmd_build(proj):
         # 3/4 of the CPU threads: measured fastest on a 4-thread laptop (3 workers 133 s, 2: 182 s, 4: 147 s)
         with ThreadPoolExecutor(min(8, max(2, (os.cpu_count() or 4) * 3 // 4))) as ex:
             list(ex.map(job, jobs))
-    lst = os.path.join(wd, "list.txt")
+    video = os.path.join(wd, "video.mp4")
+    lst = os.path.join(wd, "list.txt")                  # the shot segments in order (thumb and verify read it too)
     with open(lst, "w", encoding="utf-8") as f:
         f.write("".join(f"file 'seg/{os.path.basename(p)}'\n" for p in segs))
-    video = os.path.join(wd, "video.mp4")
-    run(["-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", "video.mp4"], cwd=wd)
+    if rm:
+        render_transitions(proj, cfg, A, shots, segs, trans, total, video)
+    else:
+        run(["-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", "video.mp4"], cwd=wd)
     final_pass(proj, cfg, A, video, total)
     if "--no-verify" not in sys.argv:
         print("\n== verify")
@@ -1595,7 +1657,7 @@ def render_caption_overlay(proj, cfg, A, total):
     return os.path.join(wd, "caps_overlay.mov"), render_title(cfg, wd)
 
 
-def render_title(cfg, wd):
+def render_title(cfg, wd, layers=None):
     """Hook title -> title.png (1080x480): line 1 white, line 2 red (classic) / gold (royal) / the look's key colour."""
     style = getattr(cfg, "CAP_STYLE", "classic")
     S = CAP_STYLES[style]
@@ -1631,8 +1693,61 @@ def render_title(cfg, wd):
         if im.width > W - 60:
             im = im.resize((W - 60, round(im.height * (W - 60) / im.width)), Image.LANCZOS)
         ti.alpha_composite(im, ((W - im.width) // 2, y0))
+        if layers is not None:
+            layers.append((im, y0))
     ti.save(os.path.join(wd, "title.png"))
     return os.path.join(wd, "title.png")
+
+
+# ---------------------------------------------------------------- hook (first HOOK_LEN s)
+# HOOK_FX = "punch" (default): every title line slams in (big -> overshoot -> settle, line 2 a beat after line 1)
+# over a dark top shade that makes it read on any footage, a slow push while it holds, and every cut in the hook
+# gets a punch-in zoom. HOOK_FX = "plain": the old soft fade-in title, no shade, no punch.
+HOOK_LEN = 3.4
+
+
+def hook_fx(cfg):
+    return getattr(cfg, "HOOK_FX", "punch") != "plain"
+
+
+def ease_out_back(x, k=2.2):
+    x = min(1.0, max(0.0, x)) - 1
+    return 1 + (k + 1) * x ** 3 + k * x ** 2
+
+
+def render_hook_overlay(cfg, wd, layers):
+    """Hook overlay -> hook.mov (1080 x ~TITLE_Y+640, alpha, HOOK_LEN s): dark top shade + the title lines in
+    `layers` [(RGBA, y in the 480 px title canvas)] slamming in. layers = [] -> the shade alone (ASS titles)."""
+    ty = getattr(cfg, "TITLE_Y", 60)
+    hh = (ty + 480 + 160) // 2 * 2
+    dark = getattr(cfg, "HOOK_SHADE", 0.62)                 # 0 = no shade
+    v = np.linspace(0, 1, hh)
+    col = (dark * 255 * (1 - v * v * (3 - 2 * v))).astype(np.float32)   # smoothstep: darkest at the top
+    shade = np.zeros((hh, W, 4), np.uint8)
+    d = os.path.join(wd, "hookframes"); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    n = round(HOOK_LEN * FPS)
+    for f in range(n):
+        t = f / FPS
+        out = min(1.0, (HOOK_LEN - t) / 0.25)
+        shade[..., 3] = (col * min(1.0, t / 0.12) * out).astype(np.uint8)[:, None]
+        fr = Image.fromarray(shade, "RGBA")
+        for k, (im, y0) in enumerate(layers):
+            x = (t - 0.16 * k) / 0.3
+            if x <= 0:
+                continue
+            s = (1 + 0.6 * (1 - ease_out_back(x))) * (1 + 0.04 * t / HOOK_LEN)
+            w, h = max(1, round(im.width * s)), max(1, round(im.height * s))
+            sim = im.resize((w, h), Image.BILINEAR)
+            a = min(1.0, x / 0.3) * out
+            if a < 1:
+                sim.putalpha(sim.split()[3].point(lambda p: int(p * a)))
+            x0, y0_ = round(W / 2 - w / 2), round(ty + y0 + im.height / 2 - h / 2)
+            cl, ct = max(0, -x0), max(0, -y0_)                # alpha_composite needs a box inside the frame
+            fr.alpha_composite(sim.crop((cl, ct, min(w, W - x0), min(h, hh - y0_))), (x0 + cl, y0_ + ct))
+        fr.save(os.path.join(d, f"h{f:04d}.png"), compress_level=1)
+    mov = os.path.join(wd, "hook.mov")
+    run(["-framerate", str(FPS), "-i", "h%04d.png", "-c:v", "qtrle", "-pix_fmt", "argb", mov], cwd=d)
+    return mov
 
 
 # Progress bars (BAR_STYLE). "classic" is drawn by ffmpeg; the others are a full-width PNG that slides in from the
@@ -1683,8 +1798,15 @@ def final_pass(proj, cfg, A, video, total):
     img = image_captions(cfg)
     if img:
         capvid, titlepng = render_caption_overlay(proj, cfg, A, total)
+    fx = hook_fx(cfg)
+    if fx:                                                 # image looks: animated title + shade; ASS: shade only
+        layers = []
+        if img:
+            render_title(cfg, wd, layers)
+        hookmov = render_hook_overlay(cfg, wd, layers)
     barpng = make_bar_png(cfg, wd)
-    barin = 6 if img else 4
+    barin = (6 if img else 4) + (1 if fx and not img else 0)
+    hkin = 5 if img else 4
     logo_src = cli_opt("--logo") or getattr(cfg, "LOGO", "auto")
     if logo_src in (None, "auto") and os.path.exists(os.path.join(wd, "logo_round.png")):
         logo = os.path.join(wd, "logo_round.png")
@@ -1705,11 +1827,16 @@ def final_pass(proj, cfg, A, video, total):
     print(f"final pass: logo {os.path.basename(logo)} @({lx},{ly}) {size}px | music {os.path.basename(music)} "
           f"from {off:.1f}s vol {vol} | {total:.2f}s", flush=True)
     fc = (
-        f"[0:v]setpts=N/{FPS}/TB[g];"
+        f"[0:v]setpts=N/{FPS}/TB[g0];"
+        + (f"[{hkin}:v]format=rgba,setpts=PTS-STARTPTS[hk];[g0][hk]overlay=x=0:y=0:eof_action=pass:format=auto[g];"
+           if fx and not img else "[g0]null[g];") +
         f"[g]subtitles='caps.ass':fontsdir='{FONTS_DIR}'{'[c0]' if img else '[c]'};"
         + (f"[c0][4:v]overlay=x=0:y={getattr(cfg, 'CAPTION_Y', 1330) - CAP_BASE + round(0.35 * getattr(cfg, 'CAP_SIZE', 80))}"
-           f":format=auto[c1];[5:v]format=rgba,fade=t=in:st=0:d=0.15:alpha=1,fade=t=out:st=3.15:d=0.25:alpha=1[ti];"
-           f"[c1][ti]overlay=x=0:y={getattr(cfg, 'TITLE_Y', 60)}:enable='lt(t,3.4)':format=auto[c];" if img else "") +
+           f":format=auto[c1];" if img else "") +
+        (f"[5:v]format=rgba,setpts=PTS-STARTPTS[ti];[c1][ti]overlay=x=0:y=0:eof_action=pass:format=auto[c];"
+         if img and fx else
+         f"[5:v]format=rgba,fade=t=in:st=0:d=0.15:alpha=1,fade=t=out:st=3.15:d=0.25:alpha=1[ti];"
+         f"[c1][ti]overlay=x=0:y={getattr(cfg, 'TITLE_Y', 60)}:enable='lt(t,3.4)':format=auto[c];" if img else "") +
         (f"[{barin}:v]format=rgba[bar];[c][bar]overlay=x='-w+w*t/{total}':y=0:format=auto[pb];" if barpng else
            f"color=c=0xE53935:s={W}x12:r={FPS}:d={total}[bar];"
            f"[c][bar]overlay=x='-w+w*t/{total}':y=0:shortest=1[pb];") +
@@ -1727,7 +1854,8 @@ def final_pass(proj, cfg, A, video, total):
     if enc not in ENCODE:
         sys.exit(f"ENCODE = {enc!r}: use one of {', '.join(ENCODE)}")
     tmp = os.path.join(wd, "final_tmp.mp4")
-    extra = ["-i", capvid, "-loop", "1", "-t", "3.5", "-i", titlepng] if img else []
+    extra = (["-i", capvid] + (["-i", hookmov] if fx else ["-loop", "1", "-t", "3.5", "-i", titlepng]) if img
+             else (["-i", hookmov] if fx else []))
     if barpng:
         extra += ["-loop", "1", "-t", f"{total + 0.5:.2f}", "-i", barpng]
     run(["-reinit_filter", "0", "-i", "video.mp4", "-loop", "1", "-i", logo, "-i", voice, "-stream_loop", "-1", "-i", music]
@@ -2615,7 +2743,7 @@ def cmd_doctor():
         v = subprocess.run(["ffmpeg", "-hide_banner", "-version"], capture_output=True, text=True).stdout
         line("--enable-libharfbuzz" in v, "ffmpeg with libharfbuzz (Hindi captions)", "use the gyan.dev *full* build")
         line("--enable-libass" in v, "ffmpeg with libass (English captions)", "use the gyan.dev *full* build")
-    for mod, pip in (("numpy", "numpy"), ("PIL", "pillow"), ("faster_whisper", "faster-whisper"),
+    for mod, pip in (("numpy", "numpy"), ("PIL", "pillow"),
                      ("scenedetect", "scenedetect"), ("torchaudio", "torch torchaudio")):
         line(importlib.util.find_spec(mod) is not None, f"python package {pip}", f"python -m pip install {pip}")
     for f in ("impact.ttf", "ariblk.ttf", "arial.ttf", "NirmalaB.ttf"):
@@ -2623,6 +2751,13 @@ def cmd_doctor():
     for f in sorted({S[k] for S in CAP_STYLES.values() for k in ("font", "font_hi", "title_font") if S.get(k)}):
         line(os.path.exists(f), f"font {os.path.relpath(f, KIT) if f.startswith(KIT) else f}",
              "copy it back into assets/fonts" if f.startswith(KIT) else "install the font")
+    rp = remotion_paths()
+    rok = bool(rp) and os.path.exists(rp["cli"]) and os.path.exists(rp["browser"])
+    print(f"  {'OK  ' if rok else 'optional'}  Remotion {REMOTION_VERSION} (global) for transitions"
+          + ("" if rok else "   -> installed by the first build (needs Node 18+ / npm); TRANSITIONS = \"cut\" builds without"))
+    has_sh = importlib.util.find_spec("cactus") is not None
+    print(f"  {'OK  ' if has_sh else 'optional'}  cactus-compute (Shruti transcriber for a voiceover without a script)"
+          + ("" if has_sh else "   -> python -m pip install cactus-compute"))
     line(bool(library("music")), f"{len(library('music'))} tracks in assets/music", "drop .mp3 files into assets/music")
     line(bool(library("logos")), "logo in assets/logos", "put your logo PNG into assets/logos")
     has_key = bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
@@ -2634,7 +2769,7 @@ def cmd_doctor():
 
 SKILL_TARGETS = [("Claude Code", os.path.join("~", ".claude", "skills")),
                  ("Antigravity", os.path.join("~", ".gemini", "config", "skills"))]
-ANTIGRAVITY_NOTE = os.path.join(KIT, "..", "antigravity_note.md")   # tool mapping appended to Antigravity copies
+ANTIGRAVITY_NOTE = os.path.join(KIT, "antigravity_note.md")   # tool mapping appended to Antigravity copies
 OLD_AG_MARK = ".installed-by-toolkit-antigravity"      # marker of the retired Flowkit-era Antigravity installs
 OLD_SKILLS = ("make-short", "make-short-hindi", "warrior-flow-promt", "angrezi-adda-word-explainer")   # retired skills; install removes only its own copies
 SKILL_MARK = "<!-- installed by shortkit install -->"
@@ -2648,7 +2783,7 @@ def folder_skills():
 
 def install_folder_skill(app, base, name):
     """Copy <kit>/skill/<name>/ to <base>/<name>/ with {KIT} filled in every .md (Antigravity copies also get the
-    tool mapping from <toolkit>/antigravity_note.md). A copy that was not made by install (hand-copied earlier) is
+    tool mapping from <kit>/antigravity_note.md). A copy that was not made by install (hand-copied earlier) is
     moved to <kit>/_old_skills first; our own earlier install is replaced."""
     dst = os.path.join(base, name)
     sk = os.path.join(dst, "SKILL.md")
@@ -2697,6 +2832,102 @@ def cmd_install():
     print("      or /jigyasa-promo-short (or: promo Short for Kailash mountain from D:\\Jigyasa\\Kailash\\_dk\\flow)")
 
 
+# ---------------------------------------------------------------- scan (batch mode of jigyasa-facts-short)
+JUNK = {"desktop.ini", "thumbs.db", ".ds_store"}        # dropped in by Windows / macOS: the folder still counts as empty
+NOT_TOPICS = {"short", "thumbnails", "images", "clips", "audio", "music", "assets", "output", "out", "node_modules"}
+ARCHIVE = re.compile(r"(uplo\w*d\w*|done|published|archive|old)$", re.I)       # groups of finished Shorts ("Uploded" too)
+MEDIA = {"image": (".jpg", ".jpeg", ".png", ".webp"), "clip": (".mp4", ".mov", ".webm"), "zip": (".zip",)}
+
+
+def folder_topic(name):
+    """The topic a folder is named for: "02. Point_Nemo" -> "Point Nemo"; "1857 Revolt" and "7 Wonders" stay whole."""
+    name = re.sub(r"^(?:\d{1,2}\s*[.)]\s*(?=\D)|\d{1,2}\s*[-_]\s+|0\d+[-_])", "", name)
+    return re.sub(r"\s+", " ", name.replace("_", " ")).strip()
+
+
+def short_stage(d, names):
+    """None when the folder is not a facts Short project, else (stage, note). names = its entries in lower case."""
+    short, flow = os.path.join(d, "short"), os.path.join(d, "_flow")
+    if "_inv" in names:                                                        # a promo Short
+        return None
+    started = "master_prompt.md" in names or "_flow" in names or os.path.exists(os.path.join(short, "script_hindi.txt"))
+    if not started and not (names <= {"short", "_flow"} and not any(f for _, _, f in os.walk(d))):
+        return None
+    ls = {p: [f.lower() for f in os.listdir(p)] if os.path.isdir(p) else [] for p in (d, short, flow)}
+    if any(f.startswith("final_short") and f.endswith(".mp4") for f in ls[d] + ls[short]):
+        return "done", ""
+    if "master_prompt.md" not in names:
+        return "script", "master_prompt.md not written yet"
+    files = [f for p in (d, short) for f in ls[p] if not f.startswith(("thumbnail", "final_short"))]
+    if os.path.isdir(flow):
+        files += [f.lower() for _, _, fs in os.walk(flow) for f in fs]
+    n = {k: sum(f.endswith(ext) for f in files) for k, ext in MEDIA.items()}
+    if not any(n.values()):
+        return "waiting", f"put the Flow downloads in {flow}"
+    return "ready", ", ".join(f"{v} {k}(s)" for k, v in n.items() if v)
+
+
+def cmd_scan(args):
+    """Read-only. Every empty folder under <folder> is a topic to make; Shorts already started are listed by stage.
+    Only folders that hold nothing but folders (groups) are searched, so no project's insides are ever picked up."""
+    root = os.path.abspath(args[0] if args else ".")
+    if not os.path.isdir(root):
+        sys.exit(f"Not a folder: {root}")
+    found = {k: [] for k in ("make", "script", "ready", "waiting", "done", "skipped")}
+
+    def walk(d):
+        try:
+            items = sorted((e for e in os.scandir(d) if e.name.lower() not in JUNK), key=lambda e: e.name.lower())
+            names = {e.name.lower() for e in items}
+            topic = folder_topic(os.path.basename(d))
+            if d != root and not items:
+                if re.match(r"new folder\b", topic, re.I):
+                    found["skipped"].append((d, "still has the default name: rename it to a topic"))
+                elif not any(c.isalpha() for c in topic):
+                    found["skipped"].append((d, "the name is not a topic"))
+                else:
+                    found["make"].append((topic, d, ""))
+                return
+            stage = short_stage(d, names) if items else None
+        except OSError as e:
+            found["skipped"].append((d, f"cannot be read ({e.strerror})"))
+            return
+        if stage:
+            found[stage[0]].append((topic, d, stage[1]))
+            return
+        if d != root and any(not e.is_dir() or e.name[0] in "._$" for e in items):
+            return                                                             # holds files or working folders
+        for e in items:
+            if not e.is_dir() or e.is_symlink() or e.name[0] in "._$" or e.name.lower() in NOT_TOPICS \
+                    or os.path.normcase(os.path.realpath(e.path)) != os.path.normcase(
+                        os.path.join(os.path.realpath(d), e.name)):            # junctions
+                continue
+            if ARCHIVE.match(e.name):
+                found["skipped"].append((e.path, "archive of finished Shorts, not searched"))
+            else:
+                walk(e.path)
+
+    walk(root)
+    print(f"Folder: {root}")
+    for key, head in (("make", "TO MAKE: empty folders, the name is the topic"),
+                      ("script", "UNFINISHED PHASE 1: continue, keep what is there"),
+                      ("ready", "ASSETS IN: edit these (phase 2)"),
+                      ("waiting", "WAITING FOR ASSETS: the user still has to make them in Flow"),
+                      ("done", "DONE: leave alone")):
+        if found[key]:
+            print(f"\n{head} ({len(found[key])})")
+            for topic, d, note in found[key]:
+                print(f"  {topic}  -> {d}" + (f"  [{note}]" if note else ""))
+    if found["skipped"]:
+        print(f"\nSKIPPED ({len(found['skipped'])})")
+        for d, why in found["skipped"]:
+            print(f"  {d}: {why}")
+    if not any(found[k] for k in ("make", "script", "ready", "waiting")):
+        print("\nNothing to make: create one empty folder per topic, named for it.")
+    if found["make"]:
+        print(f"\nFlow credits for the new topics: {len(found['make'])} x 50 = {len(found['make']) * 50}")
+
+
 if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] in ("doctor", "install"):
         {"doctor": cmd_doctor, "install": cmd_install}[sys.argv[1]](); sys.exit()
@@ -2704,6 +2935,8 @@ if __name__ == "__main__":
         cmd_music(sys.argv[2:]); sys.exit()
     if len(sys.argv) >= 2 and sys.argv[1] == "tts":
         cmd_tts(sys.argv[2:]); sys.exit()
+    if len(sys.argv) >= 2 and sys.argv[1] == "scan":
+        cmd_scan(sys.argv[2:]); sys.exit()
     if len(sys.argv) >= 2 and sys.argv[1] == "styles":
         cmd_styles(sys.argv[2:]); sys.exit()
     if len(sys.argv) < 3 or sys.argv[1] not in ("analyze", "caps", "build", "verify", "thumb"):

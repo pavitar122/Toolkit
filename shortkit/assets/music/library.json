@@ -1,0 +1,186 @@
+{
+ "license": "Creative Commons: By Attribution 4.0 License - http://creativecommons.org/licenses/by/4.0/",
+ "source": "Kevin MacLeod (incompetech.com)",
+ "moods": {
+  "mystery": [
+   {
+    "file": "mystery/Lightless Dawn.mp3",
+    "title": "Lightless Dawn",
+    "length": "06:20",
+    "feel": "Dark, Eerie, Mysterious, Mystical, Somber, Unnerving",
+    "credit": "\"Lightless Dawn\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Lightless%20Dawn.mp3"
+   },
+   {
+    "file": "mystery/Lost Frontier.mp3",
+    "title": "Lost Frontier",
+    "length": "04:25",
+    "feel": "Eerie, Mysterious, Somber, Suspenseful",
+    "credit": "\"Lost Frontier\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Lost%20Frontier.mp3"
+   },
+   {
+    "file": "mystery/Crypto.mp3",
+    "title": "Crypto",
+    "length": "03:24",
+    "feel": "Dark, Eerie, Unnerving, Suspenseful",
+    "credit": "\"Crypto\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Crypto.mp3"
+   }
+  ],
+  "dark": [
+   {
+    "file": "dark/Spider Eyes.mp3",
+    "title": "Spider Eyes",
+    "length": "03:35",
+    "feel": "Dark, Eerie, Mysterious, Suspenseful, Unnerving",
+    "credit": "\"Spider Eyes\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Spider%20Eyes.mp3"
+   }
+  ],
+  "wonder": [
+   {
+    "file": "wonder/Infinite Perspective.mp3",
+    "title": "Infinite Perspective",
+    "length": "05:45",
+    "feel": "Calming, Bright",
+    "credit": "\"Infinite Perspective\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Infinite%20Perspective.mp3"
+   },
+   {
+    "file": "wonder/Odyssey.mp3",
+    "title": "Odyssey",
+    "length": "05:06",
+    "feel": "Bright, Uplifting, Mystical",
+    "credit": "\"Odyssey\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Odyssey.mp3"
+   },
+   {
+    "file": "wonder/Frozen Star.mp3",
+    "title": "Frozen Star",
+    "length": "03:41",
+    "feel": "Calming, Mystical, Relaxed, Uplifting",
+    "credit": "\"Frozen Star\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Frozen%20Star.mp3"
+   },
+   {
+    "file": "wonder/Equatorial Complex.mp3",
+    "title": "Equatorial Complex",
+    "length": "04:00",
+    "feel": "Bright, Mystical, Relaxed",
+    "credit": "\"Equatorial Complex\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Equatorial%20Complex.mp3"
+   },
+   {
+    "file": "wonder/Numinous Shine.mp3",
+    "title": "Numinous Shine",
+    "length": "04:18",
+    "feel": "Bright, Uplifting, Relaxed",
+    "credit": "\"Numinous Shine\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Numinous%20Shine.mp3"
+   }
+  ],
+  "inspire": [
+   {
+    "file": "inspire/Eternal Hope.mp3",
+    "title": "Eternal Hope",
+    "length": "04:44",
+    "feel": "Calming, Uplifting, Relaxed",
+    "credit": "\"Eternal Hope\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Eternal%20Hope.mp3"
+   },
+   {
+    "file": "inspire/Aretes.mp3",
+    "title": "Aretes",
+    "length": "04:36",
+    "feel": "Calming, Uplifting",
+    "credit": "\"Aretes\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Aretes.mp3"
+   },
+   {
+    "file": "inspire/Inspired.mp3",
+    "title": "Inspired",
+    "length": "04:46",
+    "feel": "Bright, Relaxed, Calming, Uplifting",
+    "credit": "\"Inspired\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Inspired.mp3"
+   },
+   {
+    "file": "inspire/Bathed in the Light.mp3",
+    "title": "Bathed in the Light",
+    "length": "02:46",
+    "feel": "Bright, Uplifting, Relaxed",
+    "credit": "\"Bathed in the Light\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Bathed%20in%20the%20Light.mp3"
+   },
+   {
+    "file": "inspire/Danse Morialta.mp3",
+    "title": "Danse Morialta",
+    "length": "03:56",
+    "feel": "Calming, Relaxed, Somber, Uplifting",
+    "credit": "\"Danse Morialta\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Danse%20Morialta.mp3"
+   }
+  ],
+  "epic": [
+   {
+    "file": "epic/Tabuk.mp3",
+    "title": "Tabuk",
+    "length": "02:39",
+    "feel": "Calming, Epic, Mysterious",
+    "credit": "\"Tabuk\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Tabuk.mp3"
+   },
+   {
+    "file": "epic/Impact Lento.mp3",
+    "title": "Impact Lento",
+    "length": "03:31",
+    "feel": "Epic, Mysterious, Relaxed",
+    "credit": "\"Impact Lento\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Impact%20Lento.mp3"
+   },
+   {
+    "file": "epic/Tempting Secrets.mp3",
+    "title": "Tempting Secrets",
+    "length": "03:02",
+    "feel": "Dark, Epic, Uplifting, Somber",
+    "credit": "\"Tempting Secrets\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Tempting%20Secrets.mp3"
+   },
+   {
+    "file": "epic/Juniper.mp3",
+    "title": "Juniper",
+    "length": "03:19",
+    "feel": "Dark, Epic, Relaxed",
+    "credit": "\"Juniper\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Juniper.mp3"
+   },
+   {
+    "file": "epic/Majestic Hills.mp3",
+    "title": "Majestic Hills",
+    "length": "03:19",
+    "feel": "Dark, Epic, Somber",
+    "credit": "\"Majestic Hills\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Majestic%20Hills.mp3"
+   }
+  ],
+  "curious": [
+   {
+    "file": "curious/Doobly Doo.mp3",
+    "title": "Doobly Doo",
+    "length": "03:28",
+    "feel": "Bouncy, Bright, Relaxed",
+    "credit": "\"Doobly Doo\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Doobly%20Doo.mp3"
+   },
+   {
+    "file": "curious/Wallpaper.mp3",
+    "title": "Wallpaper",
+    "length": "03:40",
+    "feel": "Bouncy, Bright, Calming, Uplifting",
+    "credit": "\"Wallpaper\" Kevin MacLeod (incompetech.com)",
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Wallpaper.mp3"
+   }
+  ]
+ }
+}

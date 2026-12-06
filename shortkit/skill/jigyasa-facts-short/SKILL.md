@@ -1,6 +1,6 @@
 ---
 name: jigyasa-facts-short
-description: Makes a finished 60-90 second vertical Hindi YouTube Short for the Jigyasa (जिज्ञासा) channel about any mystery, strange place or "facts vs myths" topic from just a topic (e.g. "Kuldhara, the village that vanished in one night", "Bermuda Triangle facts vs myths", "Point Nemo"). Two phases. Phase 1 - research, gripping Hindi story script, Gemini TTS voiceover, shot plan from the Hindi voice's real word timings, and ONE master prompt the user pastes into Google Flow's Agent mode to generate every image plus exactly 5 Veo 3.1 Lite clips (50 credits), with exact instructions on where to put the downloaded assets. Phase 2 (user says "assets ready") - intake and matching of the downloads, then the edit with shortkit in the facts look. Makes only the Hindi Short by default: no English script, voice or Short unless the user explicitly asks for an English version. Use whenever the user asks for a Jigyasa Short, a Hindi facts / mystery / rahasya / myth-vs-fact Short, a Google Flow agent master prompt for a Short, says "assets ready" for a Jigyasa Short, "make the same for [topic]", or asks to re-render / change music / change look of a Jigyasa Short.
+description: Makes a finished 60-90 second vertical Hindi YouTube Short for the Jigyasa (जिज्ञासा) channel about any mystery, strange place or "facts vs myths" topic from just a topic (e.g. "Kuldhara, the village that vanished in one night", "Bermuda Triangle facts vs myths", "Point Nemo"). Two phases. Phase 1 - research, gripping Hindi story script, Gemini TTS voiceover, shot plan from the Hindi voice's real word timings, and ONE master prompt the user pastes into Google Flow's Agent mode to generate every image plus exactly 5 Veo 3.1 Lite clips (50 credits), with exact instructions on where to put the downloaded assets. Phase 2 (user says "assets ready") - intake and matching of the downloads, then the edit with shortkit in the facts look. Makes only the Hindi Short by default: no English script, voice or Short unless the user explicitly asks for an English version. Use whenever the user asks for a Jigyasa Short, a Hindi facts / mystery / rahasya / myth-vs-fact Short, a Google Flow agent master prompt for a Short, says "assets ready" for a Jigyasa Short, "make the same for [topic]", or asks to re-render / change music / change look of a Jigyasa Short. Batch mode - called on a selected folder with no topic given, it scans for empty folders and makes one Short per empty folder, the folder name being the topic; also "make all the shorts in this folder".
 ---
 
 # Jigyasa facts Short: research → Hindi voice → Flow Agent master prompt → (user makes assets) → Hindi facts Short
@@ -13,6 +13,11 @@ long commands in the background. Don't re-read files you wrote. Every TK command
 references (`TK` with no arguments prints the rest): never open `shortkit.py` to learn how a command works. This
 skill's source lives in `{KIT}\skill\jigyasa-facts-short\`; change it there and run `TK install` (never edit the
 installed copy). **All TK calls need `$env:PYTHONUTF8='1'; $env:PYTHONIOENCODING='utf-8'`** (Hindi folder names).
+
+**No topic given** (the skill is called on a folder, or "make all", "scan this folder") → don't ask for a topic: run
+`TK scan "<selected folder>"` first. If it lists empty folders or unfinished Shorts, follow `references/batch.md`:
+one Short per empty folder, the folder name is the topic. "assets ready" said in a folder that holds several topic
+folders → the same file. Only if the scan finds nothing, ask for the topic.
 
 | phase | step | output | read |
 |---|---|---|---|
@@ -50,6 +55,10 @@ installed copy). **All TK calls need `$env:PYTHONUTF8='1'; $env:PYTHONIOENCODING
 - Hook title: `TITLE = ("LINE 1", "LINE 2")`, line 1 ≤ 14 letters. Line 1 the subject in English capitals
   ("KULDHARA", "POINT NEMO") or Devanagari, line 2 a Devanagari hook ("एक रात में गायब गाँव").
   Check on a frame at 1.2 s: real letters, never empty boxes (□).
+- **Hook visuals = video, not stills.** The Short opens on `clip1` (the hook moment in motion): the first ~3.4 s
+  are only clip shots, a hard cut every 0.8-1.6 s, a flash on the first reveal cut. shortkit makes the hook hit
+  by itself (`HOOK_FX = "punch"`, the default): the title lines slam in over a dark top shade and every cut in the
+  hook punches in. `build` prints `WARN hook: ...` when a hook shot is a photo or holds too long: fix the SHOTS.
 - Music: **never ask** — `TK music "<project>\short" auto` picks the library track that fits the script's taste
   (`references/edit.md`); check its printed taste fits the story, say the track and its match in the report. Never a
   track from the `india\` folder (banned). The user can still name a track or say "no music".
@@ -74,14 +83,19 @@ taste and sets it in config). If the user gives an AI Studio key in chat, write 
 
 ### 3. Shot plan
 From the **Hindi** word timings build `shot_plan.md`: every sentence → the shots under it, with seconds and an asset
-ID (`img01_hook` …, `clip1` … `clip5`, `[REF]` marks). Group the moving moments into 5 clip blocks of 8 s; every
-other sentence gets its own still. Rules: `references/shotplan.md`.
+ID (`clip1` …, `img01_map` …, `[REF]` marks). The hook sentence(s) go on `clip1`; group the other moving moments
+into clips 2-5 (8 s each); every other sentence gets its own still. Rules: `references/shotplan.md`.
 
 ### 4. Master prompt + hand-off → stop
 Write `master_prompt.md` exactly in the layout of `references/template.md`: Flow setup checklist · Agent
-Instructions · Message 1 (REF_world) · Message 2 (all stills, one per ID) · Message 3 (5 clips, approval-card check)
-· where to put the downloads · single-prompt fallbacks. Then send the hand-off message from `references/flow.md`
-(link the file, the 4 pastes in order, the asset folder `<project>\_flow\`, "tell me `assets ready`") and **end
+Instructions · Message 1 (REF_world) · Message 2a, 2b … (the stills, **at most 20 per message**: Flow's Agent
+refuses more than 24 items per request) · Message 3 (5 clips, approval-card check)
+· where to put the downloads · single-prompt fallbacks. **Every prompt policy-safe** (template.md "Policy-safe
+wording": no weapons or combat, no death or bodies on screen, real people generic and calm, no gunfire sounds):
+check each prompt against that list before saving; Flow blocks a whole clip on one risky word. A prompt the user
+reports as blocked → rewrite just that one (same timing), update both files, give it back in a code block.
+Then send the hand-off message from `references/flow.md`
+(link the file, the pastes in order, the asset folder `<project>\_flow\`, "tell me `assets ready`") and **end
 the turn** (Claude Code app: call `wrap_up` first; Antigravity: just end your reply). Don't open the browser,
 don't wait in a loop, don't generate anything in Flow yourself.
 

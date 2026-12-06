@@ -10,10 +10,13 @@ browser (Flow flags automated submits as "unusual activity"); Claude writes the 
 - It may "select the best model" itself and it rewrites vague requests. So: set the model / 9:16 / x1 **defaults in
   Settings first**, repeat them in every message, and tell it to use each prompt **verbatim**.
 - Order matters: the world reference image must exist before the stills and clips that use it, and clips are the
-  only thing that costs credits. Hence **4 pastes**: Agent Instructions → Message 1 (world reference) → Message 2
-  (all stills) → Message 3 (the 5 clips, approved on the card). Agent queries cost no credits but have a daily limit,
-  so 3 messages is cheap; one giant message risks a merged, rewritten or half-finished batch.
-- **Every asset has an ID** (`REF_world`, `img01_hook` … `img21_finale`, `clip1` … `clip5`) that the Agent uses
+  only thing that costs credits. Hence the pastes: Agent Instructions → Message 1 (world reference) → Message 2a,
+  2b … (the stills) → Message 3 (the 5 clips, approved on the card). Agent queries cost no credits but have a daily
+  limit, so a few messages is cheap; one giant message risks a merged, rewritten or half-finished batch.
+- **At most 20 images per message.** The Agent refuses a request with more than 24 items ("I can process at most 24
+  items per request", seen Dec 2026). Split the stills in plan order into messages of ≤ 20: 2a = img01-img20,
+  2b = img21 …, 2c … (22 stills → 20 + 2; aim for a balanced split like 14 + 13 when it reads better).
+- **Every asset has an ID** (`REF_world`, `img01_map` … `img21_finale`, `clip1` … `clip5`) that the Agent uses
   as the asset name. The IDs are the plan ids from `shot_plan.md`, so downloads map straight onto the edit.
 - Every prompt is self-contained (never "same as above"): the user can paste any single one by hand if the Agent
   skips or botches it.
@@ -25,6 +28,32 @@ objects; negatives exclude wrong era/place, anime, cartoon. Clips have NO voice 
 sound effects fit the setting; the finale may use one low boom. Veo 3.1 Lite softens cuts into dissolves and drops
 very short shots: **4-5 shots per clip, each ≥ 1.5 s, "hard cut" written between them**; shot times continuous,
 summing to 8 s.
+
+## Policy-safe wording (Flow blocks the whole prompt on one risky word)
+Google Flow's safety filter is strictest on video (Veo), and strictest of all when the REF_world ingredient is a
+person. A blocked clip costs a retry and a hand-edit, so write every prompt so it passes the first time:
+- **No weapons, no combat.** Never name a weapon (gun, musket, rifle, pistol, bayonet, sword, spear, cannon, bomb,
+  knife, arrow) or a fighting action (charge, attack, fight, battle scene, shoot, fire, stab, explode, kill, raid,
+  invade, siege). War stories are told through what surrounds it: marching columns, plain flags, drums, campfires,
+  tents, maps, boots in mud, a hat on a table, distant mist. Write "his men" or "young men in uniform coats", not
+  "soldiers charge"; "smoke" only from campfires, candles or chimneys, never gun smoke.
+- **No death or injury on screen.** No bodies, corpses, "a figure under a sheet", dying, wounds, blood, skulls of the
+  recently dead, executions, hangings, drowning people. Show it by symbol: a candle snuffed out, an empty bed, a
+  dropped glove, a stopped clock, an empty chair. Ancient skeletons and ruins in a landscape are fine as stills.
+- **Real people stay generic.** Never a real name, "looks like X" or a famous likeness in any prompt; describe the
+  role and costume ("an early-1800s French emperor-general in a grey greatcoat"). With a person as REF_world, keep
+  that person in calm actions (walking, standing, writing, smiling, looking out), never in danger or violence.
+- **Calm the emotion words.** Rage, fury, screaming, terror, panic, attack → "frowning", "stamping its feet",
+  "startled", "hurrying". Crowds laugh, cheer, point, gather, never riot or fight.
+- **No children in any risk** (no children near water, fire, heights or danger); no nudity, no medical procedures
+  on bodies, no drugs, no self-harm, no real disasters shown with victims.
+- **Sound effects follow the same rules**: wind, drums, crowd cheering, footsteps, quill, candle crackle, rain,
+  thunder, one low boom. Never gunfire, musket shots, explosions, screams.
+- The negatives line ("NO ... blood or gore") is fine; the risk is in what a shot describes.
+
+Before writing `master_prompt.md`, read every clip and still prompt once against this list and rewrite any hit.
+If the user reports a blocked prompt: find the risky words, rewrite only that prompt in the same shot timing,
+update `master_prompt.md` and `shot_plan.md`, and give the user the new prompt to paste in a code block.
 
 ---
 
@@ -50,7 +79,7 @@ generation in this project:
   captions, titles, logos or watermarks to the media.
 - Look of the whole project: {{world: place, era, materials}}, {{time of day, weather}}, {{palette}},
   ultra-realistic cinematic documentary, gritty 35mm film grain, no anime, no cartoon, no gore.
-- Name every asset exactly with the ID I give before its prompt (e.g. img01_hook, clip3), nothing else in the name.
+- Name every asset exactly with the ID I give before its prompt (e.g. img01_map, clip3), nothing else in the name.
 - If a generation fails or is blocked, tell me its ID and wait; do not retry or substitute on your own.
 ```
 
@@ -66,16 +95,28 @@ Avoid: {{wrong era/place}}, anime, cartoon, gore.
 ```
 Not the right world? Say "Make REF_world again with this change: …" before going on.
 
-## 3. Message 2 — all stills
+## 3. Message 2 — the stills, in messages of at most 20 images
+The Flow Agent takes at most 24 items per request. Paste 2a, wait until it is done, then 2b (and 2c …).
+
+### Message 2a — {{n}} images (img01 … img20)
 ```
-Generate the {{N}} images below with Nano Banana 2.1, 9:16 portrait, exactly 1 output each, one image per ID.
+Generate the {{n}} images below with Nano Banana 2.1, 9:16 portrait, exactly 1 output each, one image per ID.
 Use each prompt exactly as written. For IDs marked [REF], add the image REF_world as a reference; the others get
 no reference. Name each image with its ID. When all are done, put them in a collection named "{{Topic}} stills"
-and list the IDs you made and any that failed.
+(create it if it does not exist yet) and list the IDs you made and any that failed.
 
-img01_hook: {{prompt}} Native 9:16 vertical, no text, no watermark. Avoid: {{...}}.
+img01_map: {{prompt}} Native 9:16 vertical, no text, no watermark. Avoid: {{...}}.
 img02_{{name}}: {{prompt}} ...
 img04_{{name}} [REF]: {{prompt}} ...
+...
+img20_{{name}}: {{prompt}} ...
+```
+
+### Message 2b — {{n}} images (img21 … img{{NN}})
+```
+(the same opening paragraph as 2a, with this message's count)
+
+img21_{{name}}: {{prompt}} ...
 ...
 img{{NN}}_finale [REF]: {{lonely wide, big sky in the top 2/3 for the title}} ...
 ```
@@ -115,13 +156,14 @@ NO overlay text, subtitles, logo, blood or gore.
 - **REF_world**: the place or recurring figure the story keeps returning to (Kuldhara: the sandstone village
   street; Bermuda: the 1940s ship + sea; Point Nemo: endless grey swells under twilight). Mark a still [REF] when it
   shows that place; object macros, maps, documents and other places go without it.
-- **Stills** (plan's IMG rows): hook macro (an eerie small detail) · establishing wide · map/document (illegible) ·
+- **Stills** (plan's IMG rows): establishing wide · map/document (illegible) ·
   life before · the event moment · each myth (moody) · each fact (clear object/place/evidence) · the twist
   evidence · the open question · finale wide (big sky in the top 2/3, room for the title).
-- **Clips** (plan's CLIP blocks): CLIP1 the event · CLIP2 the legend (moody, never gory) · CLIP3 the key moment ·
+- **Clips** (plan's CLIP blocks): CLIP1 the hook in motion (3 fast shots of the eerie detail, already moving at
+  frame 1) then the event · CLIP2 the legend (moody, never gory) · CLIP3 the key moment ·
   CLIP4 the facts / evidence · CLIP5 finale (detail echoing the hook → orbit → crane pull-back to a lonely wide).
 
-## Hook ideas (never repeat across topics)
+## Hook ideas: CLIP1's opening shots, in motion (never repeat across topics)
 Abandoned village: oil lamp still burning in an empty doorway · Sea mystery: compass needle spinning wildly ·
 Lake of skeletons: skull half under clear ice · Lost city: vines splitting a carved face · Plague/panic: worn shoes
 on cobblestones, still twitching · Cursed object: dust lifting off a sealed lid · Remote ocean: one moving light

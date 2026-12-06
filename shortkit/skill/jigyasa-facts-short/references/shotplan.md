@@ -15,28 +15,31 @@ Input: `<project>\short\_work\transcript.txt` (Hindi sentence starts + word timi
 ## Steps
 1. Split the transcript into sentences with start/end times (end = next sentence start).
 2. Tag each sentence: **motion** (the event happening, people leaving, ships vanishing, storm, investigation,
-   the reveal, the finale) → clip; **static** (hook macro, place, year, document, map, myth image, fact object,
+   the reveal, the finale) → clip; the **hook** (first sentence, ~3-4 s) is always motion → CLIP1; **static**
+   (place, year, document, map, myth image, fact object,
    open question) → still.
-3. Group motion sentences into 5 clip blocks of ~6.5-9 s of voice each (an 8 s clip). Typical: CLIP1 the event ·
+3. Group motion sentences into 5 clip blocks of ~6.5-9 s of voice each (an 8 s clip). Typical: CLIP1 the hook + the event (its first 3-4 s = 3 fast shots of the most striking moment in motion, then the event) ·
    CLIP2 myth/legend dramatized · CLIP3 the key historical moment · CLIP4 investigation / modern facts · CLIP5 finale. Split each block into **4-5 shots of ≥ 1.5 s** at word starts
    (Veo 3.1 Lite dissolves or drops shorter ones; the edit can still cut inside a shot); each shot shows exactly the
    words under it. Write shot times relative to the clip (0-1.9, 1.9-3.6 ...).
 4. Fill every remaining gap with stills (≤ 2.2 s each; longer gap → two stills, e.g. wide then detail).
-5. Open on the strongest, most intriguing close-up (hook still); put a picture change on every reveal word; end on
+5. Open on CLIP1, never a still: the first ~3.4 s are only clip shots, a cut every 0.8-1.6 s (the edit cuts inside
+   the Veo shots), the most intriguing moving close-up first; put a picture change on every reveal word; end on
    the most cinematic wide still (runs to the end, under the CTA).
 6. Myth vs fact pairs: myth = moodier, legend-like frame; fact = clear, real-looking object/place/document.
 7. Count: 5 clips = 50 credits, total ≈ T, image prompt list complete. Fix before writing prompts.
 
 ## shot_plan.md format
-IDs are the asset names in Flow and the file names in `short\`: `REF_world`, stills `img01_hook`, `img02_map` …
+IDs are the asset names in Flow and the file names in `short\`: `REF_world`, stills `img01_map`, `img02_street` …
 (two digits, a short English word), clips `clip1` … `clip5`. Mark stills that show the world place with [REF].
 ```
 T = 76.4 s | clips 5 x 8 s Veo 3.1 Lite = 50 cr | images REF_world + 21 stills
 | voice time  | words                                   | footage                    | shows
-| 0.00-1.70   | एक ही रात में पूरा गाँव                   | img01_hook                 | empty doorway, oil lamp still burning
-| 1.70-3.40   | गायब हो गया...                           | clip1 0.0-1.9              | villagers with bundles walking into dark desert
-| 3.40-5.30   | राजस्थान, जैसलमेर से 18 किलोमीटर दूर         | img02_map                  | old parchment map, Jaisalmer marked (illegible text)
-| 5.30-7.10   | पत्थर की गलियाँ                             | img03_street [REF]         | sandstone street at dusk, empty
+| 0.00-1.10   | एक ही रात में                             | clip1 0.0-1.6              | oil lamp flickering in an empty doorway, wind pushes the door
+| 1.10-2.30   | पूरा गाँव                                  | clip1 1.6-3.4              | dust blowing down the empty village street
+| 2.30-3.40   | गायब हो गया...                           | clip1 3.4-5.2              | villagers with bundles walking into dark desert
+| 3.40-5.30   | राजस्थान, जैसलमेर से 18 किलोमीटर दूर         | img01_map                  | old parchment map, Jaisalmer marked (illegible text)
+| 5.30-7.10   | पत्थर की गलियाँ                             | img02_street [REF]         | sandstone street at dusk, empty
 ...
 ```
 The same table drives the master prompt (one clip prompt per CLIP, shots in table order with these durations;
@@ -63,3 +66,5 @@ With the shots written as "0-1.3 s: ... 1.3-3.1 s: ..." the clip's scene cuts la
 (scenedetect in analyze), and the shots come out in the written order (seen with Omni Flash; with Veo 3.1 Lite
 always use the inventory's real scene ranges, not the planned times, for SHOTS `src_start`). A dark/abstract opening
 ("in darkness...") may be ignored by the model; plan the hook shot so it still works if it opens lit.
+CLIP1 opens the Short: write its first shot in the REF_world place (so the ~1.5 s REF look is the hook itself)
+and make it something already moving at frame 1 (flame, door, dust, water, a figure turning), never a slow fade-in.
