@@ -236,11 +236,12 @@ def targets(minutes, lang, style="documentary", gap=None, pace=None, cards=True)
 
 
 def cmd_new(args):
-    pos = positional(args, ("--title", "--lang", "--minutes", "--name", "--brand", "--style", "--pace", "--skin"))
+    pos = positional(args, ("--title", "--lang", "--minutes", "--name", "--brand", "--style", "--pace", "--skin",
+                            "--clip-credits"))
     skin = opt(args, "--skin")
     if not pos or skin not in SKIN_SETUP:
         die(f"usage: new <project folder> --title \"...\" --skin {'|'.join(SKINS)} [--name X] [--lang hi] "
-            "[--minutes 5] [--pace fast|medium] [--brand jigyasa]")
+            "[--minutes 5] [--pace fast|medium] [--brand jigyasa] [--clip-credits N]")
     proj = os.path.abspath(pos[0])
     os.makedirs(os.path.join(proj, "images"), exist_ok=True)
     p = os.path.join(proj, "documentary.json")
@@ -270,6 +271,8 @@ def cmd_new(args):
     t.update(SKIN_BASE, skin=skin, **SKIN_SETUP[skin])
     if opt(args, "--minutes"):
         t["minutes"] = float(opt(args, "--minutes"))
+    if opt(args, "--clip-credits") is not None:
+        t["clip_credits"] = clip_budget(opt(args, "--clip-credits"))
     json.dump(t, open(p, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
     print(f"-> {p}")
     if opt(args, "--minutes"):
@@ -279,6 +282,9 @@ def cmd_new(args):
         print(f"target for {opt(args, '--minutes')} min ({lang}{', ' + t['pace'] + ' pace' if t.get('pace') else ''}): "
               f"{g['chapters']} chapters, ~{g['words']} words of narration, ~{g['images']} images"
               + (f" ({PACE[t['pace']]['words']} words per scene)" if t.get("pace") else ""))
+    if "clip_credits" in t:
+        print(f"clip budget: {t['clip_credits']} credits = up to {t['clip_credits'] // CLIP_CREDITS} clips "
+              f"({FLOW_VIDEO_MODEL}, {CLIP_CREDITS} credits each)")
     print(f"write the script into it, then: dockit.py narration \"{proj}\" (you make the voice), then: dockit.py tts "
           f"\"{proj}\", dockit.py timing \"{proj}\", dockit.py master \"{proj}\"")
 
@@ -504,8 +510,20 @@ def cmd_pick(args):
 # ---------------------------------------------------------------- Google Flow Agent: master prompt + asset intake
 FLOW_IMAGE_MODEL = "Nano Banana 2.1"
 FLOW_VIDEO_MODEL = "Veo 3.1 Lite"     # 8 s, 720p, 10 credits (Veo 3.1 Fast / Quality retire on 5 Dec 2026)
-CLIP_CREDITS = 10
+CLIP_CREDITS = 10                     # no cap on the number of clips: the user's credit budget sets it
 STILLS_PER_MESSAGE = 20               # one Agent message per batch: big batches get merged, rewritten or half done
+CLIPS_PER_MESSAGE = 10                # the same for clips: many clips go in several messages
+
+
+def clip_budget(v):
+    """The user's Flow credit budget for clips ("clip_credits" in documentary.json): a whole number >= 0."""
+    try:
+        n = int(float(v))
+    except (TypeError, ValueError):
+        die(f"clip credits must be a number, not {v!r}")
+    if n < 0:
+        die("clip credits can't be negative")
+    return n
 VID_EXT = (".mp4", ".mov", ".webm")
 
 
@@ -523,7 +541,8 @@ def clip_line(sc, style):
 
 def cmd_master(args):
     """master <project>: master_prompt.md for Google Flow's Agent mode: every scene image (prompt + image_style,
-    named by scene id) and a clip for every scene with "clip_prompt" (Veo 3.1 Lite, 8 s, 10 credits each)."""
+    named by scene id) and a clip for every scene with "clip_prompt" (Veo 3.1 Lite, 8 s, 10 credits each).
+    No cap on the clip count; with "clip_credits" in documentary.json, more clips than that budget buys is an error."""
     proj = os.path.abspath(positional(args)[0])
     doc = load(proj)
     style = doc.get("image_style", "").strip().rstrip(".")
@@ -532,6 +551,13 @@ def cmd_master(args):
     clips = [sc for sc in scenes if sc.get("clip_prompt")]
     full = lambda sc: sc.get("prompt", sc["text"]).strip().rstrip(".") + (f". {style}." if style else ".")
     credits = len(clips) * CLIP_CREDITS
+    budget = doc.get("clip_credits")
+    if budget is not None:
+        most = clip_budget(budget) // CLIP_CREDITS
+        if len(clips) > most:
+            die(f"{len(clips)} clips = {credits} credits, over the budget of {budget} credits (up to {most} clips): "
+                f"drop clip_prompt from {len(clips) - most} scene(s), or raise \"clip_credits\" in documentary.json "
+                "if the user agrees")
     drop = flow_dir(proj)
     tm = {}                                   # the scenes' real timing from `timing` (the transcribed voiceover)
     if os.path.exists(timing_path(proj)):
@@ -577,14 +603,18 @@ def cmd_master(args):
               f'collection "{title} stills". When done, list the IDs you made and any that failed.', ""]
         L += [f"{sc['id']}: {full(sc)}" for sc in part] + ["```", ""]
     n = len(batches) + 2
-    if clips:
-        L += [f"## {n}. Message {len(batches) + 1} — the {len(clips)} clips ({credits} credits)", "```",
-              f"Now make {len(clips)} videos with {FLOW_VIDEO_MODEL}, 16:9 landscape, 8 seconds, 720p, exactly 1 output "
-              f"each ({CLIP_CREDITS} credits each, {credits} credits total). Do not use any other model, length or output "
+    cbatches = [clips[i:i + CLIPS_PER_MESSAGE] for i in range(0, len(clips), CLIPS_PER_MESSAGE)]
+    for k, part in enumerate(cbatches, 1):
+        cr = len(part) * CLIP_CREDITS
+        what = (f"the {len(part)} clips" if len(cbatches) == 1
+                else f"clips {part[0]['id']}_clip to {part[-1]['id']}_clip ({len(part)} of {len(clips)})")
+        L += [f"## {n}. Message {len(batches) + k} — {what} ({cr} credits)", "```",
+              f"Now make {len(part)} videos with {FLOW_VIDEO_MODEL}, 16:9 landscape, 8 seconds, 720p, exactly 1 output "
+              f"each ({CLIP_CREDITS} credits each, {cr} credits total). Do not use any other model, length or output "
               "count. Use each prompt exactly as written, name each video with its ID and put them in the collection "
               f'"{title} clips". No voice, no music, no text in any clip.', ""]
-        L += [f"{sc['id']}_clip: {clip_line(sc, style)}" for sc in clips] + ["```",
-              f"**The approval card must say {len(clips)} videos · {FLOW_VIDEO_MODEL} · {credits} credits.** Anything else "
+        L += [f"{sc['id']}_clip: {clip_line(sc, style)}" for sc in part] + ["```",
+              f"**The approval card must say {len(part)} videos · {FLOW_VIDEO_MODEL} · {cr} credits.** Anything else "
               f'(Omni Flash, Veo Fast, more videos or credits) → Cancel and reply "Use {FLOW_VIDEO_MODEL}, 8 s, 1 output each."',
               ""]
         n += 1
@@ -601,7 +631,8 @@ def cmd_master(args):
     out = os.path.join(proj, "master_prompt.md")
     open(out, "w", encoding="utf-8").write("\n".join(L) + "\n")
     print(f"-> {out}\n   {len(scenes)} images in {len(batches)} message(s)"
-          + (f", {len(clips)} clips = {credits} credits ({FLOW_VIDEO_MODEL})" if clips else ", no clips")
+          + (f", {len(clips)} clips in {len(cbatches)} message(s) = {credits} credits ({FLOW_VIDEO_MODEL})"
+             + (f" of a {budget}-credit budget" if budget is not None else "") if clips else ", no clips")
           + (f", timed from the voiceover ({len(tm)} scenes)" if tm else ", NOT timed")
           + f"\n   assets go to: {drop}")
 

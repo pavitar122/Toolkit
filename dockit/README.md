@@ -47,13 +47,13 @@ new  ->  write documentary.json (story script)  ->  narration  ->  (you record e
 
 | Step | Command | Result |
 |---|---|---|
-| 1. Project | `dockit.py new <folder> --title "..." --skin <skin> --pace fast\|medium` | `documentary.json` with the skin's house settings and word / scene targets |
+| 1. Project | `dockit.py new <folder> --title "..." --skin <skin> --pace fast\|medium [--clip-credits N]` | `documentary.json` with the skin's house settings and word / scene targets; `--clip-credits` is the Flow credit budget for animated clips (10 credits per Veo 3.1 Lite clip, no cap on the count) |
 | 2. Script | edit `documentary.json` (chapters → scenes: `id`, `text`, `prompt`, `move`, `focus`, `fact`) | the story; writing rules in [`guides/`](guides/) |
 | 3. Voice | `dockit.py narration <proj>` | `narration.md`: AI Studio settings + every chapter's text. Save the recordings as `_dk/tts/Chapter_<N>.wav` |
 | 4. Take in voice | `dockit.py tts <proj>` | `voiceover.wav` (no API used) |
 | 4b. Check voice | `dockit.py voicecheck <proj> [--video]` | per-chapter loudness / true peak, clipped samples, chapter seams; `--video` checks the rendered audio too |
 | 5. Timing | `dockit.py timing <proj>` | `timing.md`: every scene's real start/end — the script is force-aligned to the voice with MMS |
-| 6. Images | `dockit.py master <proj>` | `master_prompt.md` for Google Flow's Agent mode, matched to the timing |
+| 6. Images | `dockit.py master <proj>` | `master_prompt.md` for Google Flow's Agent mode, matched to the timing: images in messages of 20, clips (every scene with `clip_prompt`) in messages of 10; stops if the clips cost more than `clip_credits` |
 | 7. Take in images | `dockit.py assets <proj>` | Flow downloads from `<proj>/_flow` sorted into scenes |
 | 8. Check | `dockit.py check <proj>`, `dockit.py still <proj> <sec> ...` | timing table; single frames in `_dk/stills/` |
 | 9. Render | `dockit.py build <proj> [--draft] [--part 0-60]` | `<name>.mp4`, `<name>.<lang>.srt`, `YouTube_upload.txt` (title options, description with chapter stamps, tags); prints length, loudness and true peak |

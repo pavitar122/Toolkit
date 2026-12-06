@@ -2,6 +2,9 @@
 
 ## Unreleased
 ### Changed
+- **dockit clips: credit budget, no 10-clip cap**: the documentary skill asks how many Flow credits to spend on clips
+  and makes credits ÷ 10 clips (Veo 3.1 Lite, 10 credits each), as many as that buys. `dockit.py new --clip-credits N`
+  stores the budget (`"clip_credits"`); `master` refuses more clips than it buys and puts clips in messages of 10.
 - **english-unlocked-shorts renders with Remotion instead of HyperFrames**: `remotion/` (Short + Thumbs compositions,
   `render.mjs` bundles once per call) on the global Remotion 4.0.530 that shortkit / dockit use, plus global gsap.
   Same look and word-timed animations: `build_short.py` now writes them as props (`_work/remotion/short_props.json`:

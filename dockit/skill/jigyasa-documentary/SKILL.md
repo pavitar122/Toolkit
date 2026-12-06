@@ -142,7 +142,10 @@ Skip a question the user already answered (e.g. "noir documentary on Kuldhara, 8
 5. **Footage**: new images and clips from a Google Flow Agent master prompt that the user runs (default), or reuse an existing folder the user names
    (e.g. `D:\Jigyasa\<video>\_dk\flow` with `sNN_a.jpg` images (older projects also `sNN_b.jpg`) and `sNN_clip_raw.mp4` clips, or
    `<video>\images` + `<video>\clips`). Reusing costs no credits.
-6. **Animated clips** (new footage only, optional): Veo 3.1 Lite, 8 s, 10 Flow credits each. Ask the budget (at most 10 clips); never exceed it.
+6. **Animated clips** (new footage only, optional): Veo 3.1 Lite, 8 s, 10 Flow credits each. Ask **how many credits
+   to spend on clips** (0 = no clips) and say how many clips that makes (credits ÷ 10, rounded down, e.g. 250 credits =
+   25 clips). There is no cap on the number of clips: the budget alone sets it; never exceed it. Pass it to `DK new
+   --clip-credits <N>` (stored as `"clip_credits"`; `DK master` refuses more clips than it buys).
 7. **Voice** (optional): the brand voice is `Charon` in Google AI Studio; the pace sets the delivery. Another voice → `"voice": {"speaker": "<Name>"}` (`DK voices` lists the 30; the user can hear them in AI Studio). The user makes the voiceover by hand (Step 3).
 
 ## Where the project goes
@@ -155,7 +158,7 @@ The project is saved in **the folder the user has open**; tell the user the path
 
 ## Step 1 — Project
 ```
-DK new "<proj>" --name <Topic_Latin> --brand jigyasa --skin <skin> --pace <fast|medium> --minutes <N> --title "<हिंदी शीर्षक>"
+DK new "<proj>" --name <Topic_Latin> --brand jigyasa --skin <skin> --pace <fast|medium> --minutes <N> --title "<हिंदी शीर्षक>" --clip-credits <credits>
 ```
 Prints the targets: chapters, words of narration, images, words per scene for the pace. Then set `max_pause` and
 `voice.style` from **House voice** for that pace (archive: also `"paper_sfx": false`), and take ~10 % off the word target.
@@ -230,8 +233,10 @@ AI Studio and drops the files in the project.
    is said in that window (the subject named there, the place / person / object, wide vs close detail as the line
    moves in). If the words change subject half-way through a scene, split it. Put each `fact_at` on a word the
    voice says at least 1.5 s before the scene ends, and `page` highlights on words that are really said.
-4. Clips (if the budget allows): `clip_prompt` on the hook's first scene and the biggest shocks among scenes
-   **5–8.5 s long** (a clip is 8 s), with motion that matches the words said then.
+4. Clips (as many as the credit budget buys, credits ÷ 10): `clip_prompt` on the hook's first scene, then the biggest
+   shocks among scenes **5–8.5 s long** (a clip is 8 s), with motion that matches the words said then. A big budget →
+   spread the clips over the whole video (never two clip scenes back to back if a still can sit between them); fewer
+   suitable scenes than the budget buys → use fewer clips and say so (unspent credits are fine).
 5. Scenes split or merged → `DK timing` again until no long / short flags remain (one under the title page is
    expected). Then Step 4 B. The master prompt warns if the scenes changed after `timing`.
 
@@ -257,21 +262,21 @@ page, a CAPTCHA or any throttling message.
 2. Clips (only if the user wants them, Step 0): give `"clip_prompt"` to the hook's first scene and the most shocking
    scenes: an English motion prompt ("camera slowly pushes through the gate, dust swirling, torches flickering"), no
    text, the same subject as the scene's `prompt`. Clips are **Veo 3.1 Lite, 16:9, 8 s, 720p = 10 credits each**:
-   at most the user's budget, never more than 10 (100 credits). Never Omni Flash, Veo Fast or Veo Quality (Fast and
+   as many as the user's credit budget buys (credits ÷ 10), no cap beyond that. Never Omni Flash, Veo Fast or Veo Quality (Fast and
    Quality are retired on 5 Dec 2026). A clip scene is ≤ 8 s of narration.
 3. `DK master "<proj>"` (only after `DK timing`; it prints "timed from the voiceover") → `<proj>\master_prompt.md`: a
    **timing map** (each id, when it is on screen and the words said then), Flow setup (16:9 · x1 · Nano Banana 2.1; Veo 3.1 Lite;
    "Confirm before generating: Always"), the **Agent Instructions** box, the images in messages of 20 (each named
-   with its scene id, in a "<name> stills" collection), one clip message (each `<id>_clip`, with the approval-card
-   check), where to put the downloads, and every prompt again on its own as a fallback.
+   with its scene id, in a "<name> stills" collection), the clips in messages of 10 (each `<id>_clip`, with the
+   approval-card check per message), where to put the downloads, and every prompt again on its own as a fallback.
 4. Send the hand-off, briefly and in this order:
-   1. `master_prompt.md` is ready (link it): N images in M messages (images cost no credits) + K clips (K × 10 credits),
+   1. `master_prompt.md` is ready (link it): N images in M messages (images cost no credits) + K clips in L messages (K × 10 credits, of the B-credit budget),
       each written for the exact words the voice says while it is on screen (the timing map at the top; `timing.md`
       has the full transcript).
    2. In Flow: new project, the Settings defaults above, turn on Agent, paste the Agent Instructions into the Agent
       Instructions box.
-   3. Paste the messages in order, each after the previous one has finished. The clip approval card must read
-      "K videos · Veo 3.1 Lite · K × 10 credits": anything else → Cancel.
+   3. Paste the messages in order, each after the previous one has finished. Each clip message's approval card must
+      read that message's "k videos · Veo 3.1 Lite · k × 10 credits" (written under it): anything else → Cancel.
    4. **Where to put the assets:** download the stills and clips collections (or ⋮ → Download project) and put the
       files, or the .zip as it is, in `<proj>\_flow\` (give the real path). Don't rename or unzip anything.
    5. "Then tell me **assets ready**."
