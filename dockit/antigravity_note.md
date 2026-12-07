@@ -48,7 +48,7 @@ This skill is shared with Claude Code and must give the same video here: follow 
 |---|---|
 | read a guide / a file | `view_file` (read both guides once, at the start of Step 2) |
 | LOOK at an image, review sheet, still or thumbnail sheet | `view_file` on the `.jpg` (it shows you the image); really look before you pick or say it is fine |
-| show the user `look_sheet.jpg` / "send it as a file" | a Markdown image in your reply: `![look](file:///D:/Toolkit/dockit/skill/jigyasa-documentary/references/<theme>/look_sheet.jpg)` |
+| show the user `look_sheet.jpg` / "send it as a file" | a Markdown image in your reply with the full path of `{KIT}\skill\jigyasa-documentary\references\<theme>\look_sheet.jpg`, written as `![look](file:///<that path with / instead of \>)` (`%20` for spaces) |
 | "link it" (`narration.md`, `master_prompt.md`, the video) | a Markdown link with the full path: `[narration.md](file:///D:/Jigyasa/<project>/narration.md)` (use `/`, and `%20` for spaces) |
 | write / change `documentary.json` | your file-writing / file-editing tools. Keep it UTF-8 (no BOM) with the Hindi as real characters, not `\u` escapes. For a big change, rewrite the file whole. Then run `DK check` (it stops on broken JSON) |
 | research the topic | your web search / read-URL tools; keep only checkable facts, and note what is disputed |

@@ -81,7 +81,7 @@ shortkit\
   templates\short_config_template.py
   examples\shampoo_hindi_config.py   Hindi example (hindi_royal look, 125 s, 50 shots)
   assets\logos\                      default logo (used when the project has no logo file)
-  assets\music\                      background tracks in mood folders (curious, dark, epic, inspire, mystery, wonder; credits in
+  assets\music\                      background tracks in mood folders (curious, epic, inspire, mystery, wonder; credits in
                                      library.json): MUSIC = <number | "mystery/Lost Frontier.mp3"> (see `shortkit.py music`)
   assets\fonts\                      Devanagari + Latin display fonts used by the looks
 ```

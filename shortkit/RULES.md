@@ -51,7 +51,7 @@
 5. Title: line 1 Latin (e.g. the English subject word), line 2 Hindi hook (gold). No subtitle.
 6. Ask the user which person in the footage is the main character if it is not obvious (Shampoo: the red-coat man is
    Dean Mahomed); put him on screen when his name is spoken.
-7. Pick music that fits the topic's mood (assets/music mood folders: mystery, dark, wonder, curious, epic, inspire) with `shortkit.py music`; credit CC-BY tracks in the description.
+7. Pick music that fits the topic's mood (assets/music mood folders: mystery, wonder, curious, epic, inspire) with `shortkit.py music`; credit CC-BY tracks in the description.
 
 ## Style (fixed in shortkit.py; the look is chosen by STYLE_PRESET, see README)
 - 1080x1920, 30 fps, H.264 CRF 17 (high profile), AAC 192k 48 kHz. Length = voiceover + 1.3 s; fade to black over the last 0.7 s.

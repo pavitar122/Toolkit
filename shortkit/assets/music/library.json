@@ -28,16 +28,6 @@
     "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Crypto.mp3"
    }
   ],
-  "dark": [
-   {
-    "file": "dark/Spider Eyes.mp3",
-    "title": "Spider Eyes",
-    "length": "03:35",
-    "feel": "Dark, Eerie, Mysterious, Suspenseful, Unnerving",
-    "credit": "\"Spider Eyes\" Kevin MacLeod (incompetech.com)",
-    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Spider%20Eyes.mp3"
-   }
-  ],
   "wonder": [
    {
     "file": "wonder/Infinite Perspective.mp3",
@@ -56,39 +46,15 @@
     "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Odyssey.mp3"
    },
    {
-    "file": "wonder/Frozen Star.mp3",
-    "title": "Frozen Star",
-    "length": "03:41",
-    "feel": "Calming, Mystical, Relaxed, Uplifting",
-    "credit": "\"Frozen Star\" Kevin MacLeod (incompetech.com)",
-    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Frozen%20Star.mp3"
-   },
-   {
     "file": "wonder/Equatorial Complex.mp3",
     "title": "Equatorial Complex",
     "length": "04:00",
     "feel": "Bright, Mystical, Relaxed",
     "credit": "\"Equatorial Complex\" Kevin MacLeod (incompetech.com)",
     "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Equatorial%20Complex.mp3"
-   },
-   {
-    "file": "wonder/Numinous Shine.mp3",
-    "title": "Numinous Shine",
-    "length": "04:18",
-    "feel": "Bright, Uplifting, Relaxed",
-    "credit": "\"Numinous Shine\" Kevin MacLeod (incompetech.com)",
-    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Numinous%20Shine.mp3"
    }
   ],
   "inspire": [
-   {
-    "file": "inspire/Eternal Hope.mp3",
-    "title": "Eternal Hope",
-    "length": "04:44",
-    "feel": "Calming, Uplifting, Relaxed",
-    "credit": "\"Eternal Hope\" Kevin MacLeod (incompetech.com)",
-    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Eternal%20Hope.mp3"
-   },
    {
     "file": "inspire/Aretes.mp3",
     "title": "Aretes",
@@ -104,33 +70,9 @@
     "feel": "Bright, Relaxed, Calming, Uplifting",
     "credit": "\"Inspired\" Kevin MacLeod (incompetech.com)",
     "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Inspired.mp3"
-   },
-   {
-    "file": "inspire/Bathed in the Light.mp3",
-    "title": "Bathed in the Light",
-    "length": "02:46",
-    "feel": "Bright, Uplifting, Relaxed",
-    "credit": "\"Bathed in the Light\" Kevin MacLeod (incompetech.com)",
-    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Bathed%20in%20the%20Light.mp3"
-   },
-   {
-    "file": "inspire/Danse Morialta.mp3",
-    "title": "Danse Morialta",
-    "length": "03:56",
-    "feel": "Calming, Relaxed, Somber, Uplifting",
-    "credit": "\"Danse Morialta\" Kevin MacLeod (incompetech.com)",
-    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Danse%20Morialta.mp3"
    }
   ],
   "epic": [
-   {
-    "file": "epic/Tabuk.mp3",
-    "title": "Tabuk",
-    "length": "02:39",
-    "feel": "Calming, Epic, Mysterious",
-    "credit": "\"Tabuk\" Kevin MacLeod (incompetech.com)",
-    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Tabuk.mp3"
-   },
    {
     "file": "epic/Impact Lento.mp3",
     "title": "Impact Lento",
@@ -154,14 +96,6 @@
     "feel": "Dark, Epic, Relaxed",
     "credit": "\"Juniper\" Kevin MacLeod (incompetech.com)",
     "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Juniper.mp3"
-   },
-   {
-    "file": "epic/Majestic Hills.mp3",
-    "title": "Majestic Hills",
-    "length": "03:19",
-    "feel": "Dark, Epic, Somber",
-    "credit": "\"Majestic Hills\" Kevin MacLeod (incompetech.com)",
-    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Majestic%20Hills.mp3"
    }
   ],
   "curious": [

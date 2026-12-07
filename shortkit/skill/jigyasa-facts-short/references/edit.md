@@ -4,7 +4,7 @@
 (intake: `references/flow.md`). By default, edit is run directly in `short\` (no sub-folders or `--each` needed).
 
 ## Music (picked by the script's taste, don't ask; files are CC-BY Kevin MacLeod, in shortkit's library)
-Root: `{KIT}\assets\music\` (mood folders curious, dark, epic, inspire, mystery, wonder; titles, feel and credit
+Root: `{KIT}\assets\music\` (mood folders curious, epic, inspire, mystery, wonder; titles, feel and credit
 lines in `library.json` there; `TK music` lists every track). The pick is automatic: shortkit reads the Short's
 script (`script_*.txt` next to the footage; else `_work\transcript.txt`),
 scores its words for dark / eerie / tense / mystery / mystical / epic / uplifting / calm / playful,
@@ -16,7 +16,7 @@ It prints the script taste and the 5 best tracks with their match, and writes th
 as `MUSIC = "mystery/Lost Frontier.mp3"` (so the build and the report name a fixed track). Run it once the script
 is final (after the first analyze; it can be set while the user makes the assets). Check the printed taste fits the
 story; if the top track clearly doesn't (a bouncy track under deaths), a script word is misleading it: pick the best
-fitting track from the printed list instead, `TK music "<project>\short" "dark/Spider Eyes.mp3"`. The user names a track
+fitting track from the printed list instead, `TK music "<project>\short" "epic/Tempting Secrets.mp3"`. The user names a track
 or says "no music" → that wins (none → `MUSIC_VOLUME = 0.0`).
 **Never use the dockit `india\` tracks** (Hidden Wonders, Dhaka, Himalayan Atmosphere, Jalandhar, Lotus) as a
 Short's background music: the user banned them, not even as a fallback (they are not in shortkit's library and the
